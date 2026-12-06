@@ -78,6 +78,28 @@ export async function resolveCategory(client: SplitwiseClient, name: string): Pr
   );
 }
 
+export interface InferredCategory {
+  id: number;
+  name: string;
+  similar_expenses: number;
+}
+
+/**
+ * The category a create sends, decided in one place: a category name is
+ * resolved to its id; an explicit category_id is already in the body, so
+ * nothing is added; with neither, in a real group, it is inferred from
+ * similar expenses (advisory: no match adds nothing).
+ */
+export async function chooseCategory(
+  client: SplitwiseClient,
+  input: { category?: string; category_id?: number; group_id: number; description: string },
+): Promise<{ category_id?: number; inferred?: InferredCategory }> {
+  if (input.category !== undefined) return { category_id: (await resolveCategory(client, input.category)).id };
+  if (input.category_id !== undefined || input.group_id <= 0) return {};
+  const inferred = await inferCategory(client, input.group_id, input.description);
+  return inferred ? { category_id: inferred.id, inferred } : {};
+}
+
 // ---------------------------------------------------------------- similarity
 
 const tokens = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]+/g) ?? []);
@@ -106,7 +128,7 @@ export async function inferCategory(
   client: SplitwiseClient,
   groupId: number,
   description: string,
-): Promise<{ id: number; name: string; similar_expenses: number } | undefined> {
+): Promise<InferredCategory | undefined> {
   let recent: unknown[];
   try {
     const data = await client.request<unknown>('GET', `/get_expenses${buildQueryString({ group_id: groupId, limit: 200 })}`);
@@ -125,7 +147,7 @@ export async function inferCategory(
     entry.n++;
     counts.set(category.id, entry);
   }
-  let best: { id: number; name: string; similar_expenses: number } | undefined;
+  let best: InferredCategory | undefined;
   // Map keeps first-seen order and the list is newest first, so a tie goes to the most recent use.
   for (const [id, { name, n }] of counts) {
     if (!best || n > best.similar_expenses) best = { id, name, similar_expenses: n };
