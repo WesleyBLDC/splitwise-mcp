@@ -94,6 +94,24 @@ function decodeBase64(input: string): Uint8Array<ArrayBuffer> {
   return viewOf(Buffer.from(stripped, 'base64'));
 }
 
+/**
+ * Read a file handle to its end, refusing past `max` bytes. The size was
+ * checked from stat, but a file can grow after that; this bounds the read itself.
+ */
+async function readAtMost(handle: import('fs/promises').FileHandle, max: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for (;;) {
+    const chunk = Buffer.alloc(Math.min(1024 * 1024, max + 1 - total));
+    const { bytesRead } = await handle.read(chunk, 0, chunk.length, total);
+    if (bytesRead === 0) break;
+    total += bytesRead;
+    if (total > max) throw tooBig(total);
+    chunks.push(chunk.subarray(0, bytesRead));
+  }
+  return Buffer.concat(chunks, total);
+}
+
 /** Keep the stored name to a plain basename: no directories, no control characters. */
 function cleanFilename(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? '';
@@ -115,7 +133,7 @@ async function readSandboxed(requested: string): Promise<Uint8Array<ArrayBuffer>
       'receipt.path is disabled: SPLITWISE_INPUT_DIR is not set on this server (and a hosted server cannot see your files). Pass the file as receipt.base64 instead.',
     );
   }
-  const { open, realpath } = await import('fs/promises');
+  const { open, realpath, stat } = await import('fs/promises');
   const { constants } = await import('fs');
   const { isAbsolute, relative, resolve, sep } = await import('path');
 
@@ -136,13 +154,21 @@ async function readSandboxed(requested: string): Promise<Uint8Array<ArrayBuffer>
     throw new Error(`receipt.path ${requested} resolves outside SPLITWISE_INPUT_DIR`);
   }
 
-  // O_NOFOLLOW: a symlink swapped in after the realpath check is refused.
-  const handle = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW);
+  // O_NOFOLLOW: a symlink swapped in at the last component is refused.
+  // O_NONBLOCK: a FIFO cannot hang the open before the isFile() check below.
+  const handle = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const info = await handle.stat();
     if (!info.isFile()) throw new Error(`Cannot read receipt file ${requested}: not a regular file`);
+    // The opened file must still be the one the path check approved: a parent
+    // directory swapped for a symlink between realpath and open is refused.
+    const again = await realpath(target).catch(() => undefined);
+    const now = again === target ? await stat(again) : undefined;
+    if (!now || now.dev !== info.dev || now.ino !== info.ino) {
+      throw new Error(`receipt.path ${requested} changed while it was being opened; try again`);
+    }
     if (info.size > MAX_RECEIPT_BYTES) throw tooBig(info.size);
-    return viewOf(await handle.readFile());
+    return viewOf(await readAtMost(handle, MAX_RECEIPT_BYTES));
   } finally {
     await handle.close();
   }

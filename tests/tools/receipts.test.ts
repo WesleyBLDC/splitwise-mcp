@@ -663,16 +663,17 @@ describe('sw_get_receipt', () => {
     await harness.close();
   });
 
-  it('rejects a non-https receipt URL rather than fetching it', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(
-      expenseResponse({ original: 'http://evil.example.com/receipt.jpg' }),
-    );
+  it.each([
+    ['http://www.splitwise.com/receipt.jpg', 'https only'],
+    ['https://169.254.169.254/latest/meta-data', 'Refusing to download a receipt from 169.254.169.254'],
+  ])('refuses %s rather than fetching it', async (receiptUrl, message) => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(expenseResponse({ original: receiptUrl }));
     const harness = await harnessWith(fetchMock);
 
     const result = await harness.callTool('sw_get_receipt', { id: 3003, output_dir: outputDir });
 
     expect(result.isError).toBe(true);
-    expect(errorText(result)).toContain('https only');
+    expect(errorText(result)).toContain(message);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     await harness.close();
