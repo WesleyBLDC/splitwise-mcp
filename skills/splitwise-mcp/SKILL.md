@@ -120,7 +120,7 @@ Each canonical read answers `view: "brief"` with one line per item inside the
 untrusted-data envelope (`data: string[]`):
 
 - **what's due** — `sw_list_friends`: one line per friend with an outstanding
-  balance, `name — no date — owes you USD 12.50` / `you owe EUR 3.00`, then a
+  balance, `name — owes you USD 12.50` / `you owe EUR 3.00`, then a
   `-- N settled up` note; `-- none` when nothing is owed either way.
 - **what's new** — `sw_get_notifications`: recent activity, `text — <ISO date> —
   <kind>` (expense added, comment added, …), the date in your time zone

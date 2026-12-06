@@ -1,6 +1,7 @@
 // The `view: 'brief'` rung of the two canonical reads (the mcp-host
 // context-groups brief-view contract): one line per item, at most 120 chars,
-// `title — <ISO date | no date> — <status>`. A line starting `-- ` is a NOTE,
+// `title — <ISO date | no date> — <status>` (friends drop the date slot: a
+// balance has none). A line starting `-- ` is a NOTE,
 // not an item: `-- none` for an empty answer, `-- N of M shown` when the list
 // was capped, `-- error: …` when the upstream answer could not be read; an
 // item whose own title starts `-- ` or `\` is escaped with one `\`. The
@@ -9,7 +10,15 @@
 // `data: string[]`, minified — the same envelope the tools' other rungs use.
 
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { asRecord, briefDate, briefLine, briefResult } from '@chrischall/mcp-utils';
+import {
+  BRIEF_MAX,
+  BRIEF_TITLE_FLOOR,
+  asRecord,
+  briefDate,
+  briefLine,
+  briefResult,
+  escapeBriefTitle,
+} from '@chrischall/mcp-utils';
 import { nameOf } from '../project.js';
 import { SW_WHO_WROTE } from './_untrusted.js';
 
@@ -32,6 +41,25 @@ function balanceStatus(balance: unknown): string | undefined {
   return parts.length > 0 ? parts.join('; ') : undefined;
 }
 
+const SEP = ' — ';
+
+/** `s` cut to `n` characters, ending in `…` when cut. */
+function cut(s: string, n: number): string {
+  return s.length <= n ? s : `${s.slice(0, Math.max(0, n - 1))}…`;
+}
+
+/**
+ * `name — status`: the shared brief line minus its date slot. A balance has no
+ * date, and the shared format would print "no date" on every friend. Same
+ * rules otherwise: the name is flattened and escaped so it never reads as a
+ * note, it is cut first (down to the title floor), then the line as a whole.
+ */
+function friendLine(name: string, status: string): string {
+  const title = escapeBriefTitle(name.replace(/\s+/g, ' ').trim());
+  const roomForTitle = Math.max(BRIEF_TITLE_FLOOR, BRIEF_MAX - SEP.length - status.length);
+  return cut(`${cut(title, roomForTitle)}${SEP}${status}`, BRIEF_MAX);
+}
+
 /**
  * `sw_list_friends` brief: one line per friend with an outstanding balance
  * (Splitwise's friend balance is the total across every group), then a
@@ -51,7 +79,7 @@ export function friendsBrief(payload: unknown): CallToolResult {
       settled += 1;
       continue;
     }
-    lines.push(briefLine({ title: nameOf(f) ?? `user ${String(f?.id ?? '?')}`, status }));
+    lines.push(friendLine(nameOf(f) ?? `user ${String(f?.id ?? '?')}`, status));
   }
   // `-- N settled up` only beside real lines: with none, the answer is `-- none`.
   if (lines.length > 0 && settled > 0) lines.push(`-- ${settled} settled up`);

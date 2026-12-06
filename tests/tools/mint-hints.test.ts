@@ -154,8 +154,8 @@ describe('sw_list_friends view: brief (whats-due)', () => {
     expect(mockRequest).toHaveBeenCalledWith('GET', '/get_friends');
     expect(body.note).toMatch(/Splitwise/);
     expect(body.data).toEqual([
-      'Ada L — no date — owes you USD 12.50',
-      'Bo — no date — you owe EUR 3.00; owes you USD 7.00',
+      'Ada L — owes you USD 12.50',
+      'Bo — you owe EUR 3.00; owes you USD 7.00',
       '-- 2 settled up',
     ]);
   });
@@ -171,7 +171,7 @@ describe('sw_list_friends view: brief (whats-due)', () => {
     });
     const [line] = brief(text(await harness.callTool('sw_list_friends', { view: 'brief' }))).data;
     expect(line.length).toBe(120);
-    expect(line.endsWith('— no date — owes you USD 1.00')).toBe(true);
+    expect(line.endsWith('— owes you USD 1.00')).toBe(true);
   });
 
   it('escapes a name that starts with "-- " or "\\" with one leading backslash, so it never reads as a note', async () => {
@@ -182,8 +182,8 @@ describe('sw_list_friends view: brief (whats-due)', () => {
       ],
     });
     expect(brief(text(await harness.callTool('sw_list_friends', { view: 'brief' }))).data).toEqual([
-      '\\-- none — no date — owes you USD 2.00',
-      '\\\\Eve — no date — you owe USD 1.00',
+      '\\-- none — owes you USD 2.00',
+      '\\\\Eve — you owe USD 1.00',
     ]);
   });
 
@@ -201,7 +201,7 @@ describe('sw_list_friends view: brief (whats-due)', () => {
     });
     const [line] = brief(text(await harness.callTool('sw_list_friends', { view: 'brief' }))).data;
     expect(line.length).toBeLessThanOrEqual(120);
-    expect(line.startsWith('Morgan Longname — no date — owes you USD 123.45')).toBe(true);
+    expect(line.startsWith('Morgan Longname — owes you USD 123.45')).toBe(true);
     expect(line.endsWith('…')).toBe(true);
   });
 
