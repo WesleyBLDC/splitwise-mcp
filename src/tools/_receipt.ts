@@ -73,6 +73,15 @@ function sniff(bytes: Uint8Array): (typeof RECEIPT_TYPES)[number] | undefined {
   return RECEIPT_TYPES.find((t) => t.magic.every((b, i) => bytes[i] === b));
 }
 
+/**
+ * A typed view of bytes Node handed us, without copying them. Buffers from
+ * Node (base64 decode, readFile, fetch) are backed by a plain ArrayBuffer,
+ * never a SharedArrayBuffer, which is what Blob needs.
+ */
+function viewOf(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.byteLength);
+}
+
 function decodeBase64(input: string): Uint8Array<ArrayBuffer> {
   const stripped = input.replace(/^data:[^;,]*;base64,/i, '').replace(/\s+/g, '');
   // Refuse on the encoded length so an oversized argument is never decoded.
@@ -82,7 +91,7 @@ function decodeBase64(input: string): Uint8Array<ArrayBuffer> {
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(stripped) || stripped.length % 4 === 1) {
     throw new Error('receipt.base64 is not valid base64');
   }
-  return Uint8Array.from(Buffer.from(stripped, 'base64'));
+  return viewOf(Buffer.from(stripped, 'base64'));
 }
 
 /** Keep the stored name to a plain basename: no directories, no control characters. */
@@ -133,7 +142,7 @@ async function readSandboxed(requested: string): Promise<Uint8Array<ArrayBuffer>
     const info = await handle.stat();
     if (!info.isFile()) throw new Error(`Cannot read receipt file ${requested}: not a regular file`);
     if (info.size > MAX_RECEIPT_BYTES) throw tooBig(info.size);
-    return Uint8Array.from(await handle.readFile());
+    return viewOf(await handle.readFile());
   } finally {
     await handle.close();
   }
@@ -172,7 +181,7 @@ async function readUpload(uploadId: string, client: SplitwiseClient | undefined)
     const asset = await client.fetchAsset(store.signGetUrl(uploadId, { ttlMs: UPLOAD_READ_TTL_MS }).url, {
       maxBytes: MAX_RECEIPT_BYTES,
     });
-    return Uint8Array.from(asset.bytes);
+    return viewOf(asset.bytes);
   } catch (err) {
     if (err instanceof ApiError && (err.status === 404 || err.status === 403)) {
       throw new Error(

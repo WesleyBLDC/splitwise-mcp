@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import { client } from '../../src/client.js';
 import { registerUtilityTools } from '../../src/tools/utilities.js';
+import { clearCategoryCache } from '../../src/tools/_categories.js';
 import { confirmedCall, createTestHarness } from '../helpers.js';
 
 // Tool registrars use the module-level `client` singleton; spy on its `request`.
@@ -38,10 +39,17 @@ describe('sw_get_notifications', () => {
 });
 
 describe('sw_get_categories', () => {
-  it('calls GET /get_categories', async () => {
-    mockRequest.mockResolvedValue({ categories: [] });
+  it('calls GET /get_categories once and returns the compact catalog', async () => {
+    clearCategoryCache();
+    mockRequest.mockResolvedValue({
+      categories: [{ id: 1, name: 'Utilities', icon: 'https://x/icon.png', subcategories: [{ id: 5, name: 'Electricity', icon: 'https://x/e.png' }] }],
+    });
+    const result = await harness.callTool('sw_get_categories');
     await harness.callTool('sw_get_categories');
-    expect(mockRequest).toHaveBeenCalledWith('GET', '/get_categories');
+    expect(mockRequest.mock.calls.filter((c) => c[1] === '/get_categories')).toHaveLength(1);
+    expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual({
+      categories: [{ id: 1, name: 'Utilities', subcategories: [{ id: 5, name: 'Electricity' }] }],
+    });
   });
 });
 

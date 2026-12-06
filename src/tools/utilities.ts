@@ -14,6 +14,7 @@ import { UNTRUSTED_DESCRIPTION_SUFFIX, swUntrustedResult } from './_untrusted.js
 import { assertNotDeleted, explainForbidden } from './_expense-state.js';
 import { moneyMeta } from './hints.js';
 import { BRIEF_NOTIFICATION_CAP, notificationsBrief } from './_brief.js';
+import { compactCategories, loadCategories } from './_categories.js';
 
 export function registerUtilityTools(server: McpServer, client: SplitwiseClient): void {
   server.registerTool(
@@ -43,13 +44,18 @@ export function registerUtilityTools(server: McpServer, client: SplitwiseClient)
     'sw_get_categories',
     {
       description:
-        'Get the hierarchical list of Splitwise expense categories. Use the returned id as category_id when creating expenses.',
+        'Get the hierarchical list of Splitwise expense categories. Use a subcategory id as category_id when creating expenses (or pass category by name to sw_create_expense). Cached for an hour.',
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: moneyMeta('lookup'),
+      inputSchema: z.object({
+        view: viewParam(SW_VIEWS, {
+          note: 'compact returns each parent category with its subcategories\' ids and names; "full" returns Splitwise\'s whole records (icon URLs included).',
+        }),
+      }),
     },
-    async () => {
-      const data = await client.request('GET', '/get_categories');
-      return minifiedResult(data);
+    async ({ view }) => {
+      const catalog = await loadCategories(client);
+      return minifiedResult(resolveView(view, SW_VIEWS) === 'full' ? catalog.raw : compactCategories(catalog));
     },
   );
 

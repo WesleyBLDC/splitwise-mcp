@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
-import { minifiedResult, imageResult, writeBinaryOutput } from '@chrischall/mcp-utils';
+import { minifiedResult, imageResult, writeUniqueFile } from '@chrischall/mcp-utils';
 import type { SplitwiseClient } from '../client.js';
 import { UNTRUSTED_DESCRIPTION_SUFFIX, swUntrustedEnvelope } from './_untrusted.js';
 import { moneyMeta } from './hints.js';
@@ -126,7 +126,6 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
       }
 
       const type = receiptType(asset.bytes);
-      const base64 = Buffer.from(asset.bytes).toString('base64');
 
       // The write is best-effort: a hosted server often runs on a read-only
       // filesystem, and failing the whole call there would strand a caller who
@@ -143,10 +142,10 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
         try {
           // output_dir is model-chosen and always confined (an escape throws,
           // landing in writeError below).
-          path = writeBinaryOutput({
+          path = await writeUniqueFile({
             dir: resolveReceiptDir(output_dir),
             baseName: `splitwise-receipt-${id}`,
-            base64,
+            bytes: asset.bytes,
             extension: type.ext,
             mode: RECEIPT_FILE_MODE,
           });
@@ -266,6 +265,9 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
       const result = minifiedResult(text !== undefined ? swUntrustedEnvelope(payload) : payload);
 
       if (inlined) {
+        // Built only here: a file-only or text-only call never pays for a
+        // base64 copy of a receipt that can be 25 MiB. A view, not a copy.
+        const base64 = Buffer.from(asset.bytes.buffer, asset.bytes.byteOffset, asset.bytes.byteLength).toString('base64');
         result.content.push(
           type.mime.startsWith('image/')
             ? imageResult(base64, type.mime).content[0]!
