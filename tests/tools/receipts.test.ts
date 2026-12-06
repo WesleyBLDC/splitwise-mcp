@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type { CallToolResult } from '@modelcontextprotocol/server';
@@ -93,12 +93,16 @@ let savedOutputEnv: string | undefined;
 let savedHome: string | undefined;
 
 beforeEach(() => {
-  outputDir = mkdtempSync(join(tmpdir(), 'sw-receipts-'));
   // The default output dir is ~/Downloads/splitwise-mcp; point HOME at a
   // scratch dir so no test writes into the real one.
   fakeHome = mkdtempSync(join(tmpdir(), 'sw-receipts-home-'));
   savedHome = process.env.HOME;
   process.env.HOME = fakeHome;
+  // output_dir is always confined to the output root, so the per-test dir
+  // lives under the (scratch) default root.
+  const defaultRoot = join(fakeHome, 'Downloads', 'splitwise-mcp');
+  mkdirSync(defaultRoot, { recursive: true });
+  outputDir = mkdtempSync(join(defaultRoot, 'run-'));
   // Every test starts with SPLITWISE_OUTPUT_DIR unset, whatever the runner's
   // env holds — it now decides whether a per-call output_dir is confined.
   savedOutputEnv = process.env.SPLITWISE_OUTPUT_DIR;
@@ -459,40 +463,23 @@ describe('sw_get_receipt', () => {
     await harness.close();
   });
 
-  it('keeps a declared type the magic bytes cannot identify', async () => {
-    // Sniffing only knows a few formats; anything else keeps what was declared.
-    const heic = new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70]);
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
-      .mockResolvedValueOnce(binaryResponse(heic, 'image/heic'));
-    const harness = await harnessWith(fetchMock);
-
-    const body = parseToolResult<{ content_type: string; path: string }>(
-      await harness.callTool('sw_get_receipt', { id: 3003, output_dir: outputDir }),
-    );
-
-    expect(body.content_type).toBe('image/heic');
-    expect(basename(body.path)).toBe('splitwise-receipt-3003.heic');
-
-    await harness.close();
-  });
-
-  // fleet-audit#1301: the extension comes from mcp-utils extensionForMime —
-  // the MIME type first, then the receipt URL's own extension, then `bin`.
+  // A receipt is uploaded by any group member, so neither the declared
+  // Content-Type nor the URL's extension may pick the file's extension or the
+  // inline type: either could yield an .html/.svg file or an arbitrary label.
   it.each([
-    ['https://splitwise.s3.amazonaws.com/uploads/r/receipt.TIFF?sig=1', 'application/octet-stream', 'tiff'],
-    [API_RECEIPT_URL, 'application/octet-stream', 'bin'],
-    [API_RECEIPT_URL, 'image/tiff', 'tif'],
-  ])('names an unsniffable receipt from %s (%s) as .%s', async (receiptUrl, contentType, ext) => {
-    const unknown = new Uint8Array([0x01, 0x02, 0x03, 0x04, 0x05, 0x06])
+    ['https://splitwise.s3.amazonaws.com/uploads/r/page.html?sig=1', 'text/html'],
+    [API_RECEIPT_URL, 'image/svg+xml'],
+  ])('treats unrecognised bytes from %s (%s) as unknown .bin', async (receiptUrl, contentType) => {
+    const unknown = new Uint8Array([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(expenseResponse({ original: receiptUrl }))
       .mockResolvedValueOnce(binaryResponse(unknown, contentType));
     const harness = await harnessWith(fetchMock);
-    const body = parseToolResult<{ path: string }>(
-      await harness.callTool('sw_get_receipt', { id: 3003, output_dir: outputDir }),
-    );
-    expect(basename(body.path)).toBe(`splitwise-receipt-3003.${ext}`);
+    const result = await harness.callTool('sw_get_receipt', { id: 3003, inline: true, output_dir: outputDir });
+    const body = parseToolResult<{ path: string; content_type: string }>(result);
+    expect(basename(body.path)).toBe('splitwise-receipt-3003.bin');
+    expect(body.content_type).toBe('unknown');
+    expect(result.content[1]).toMatchObject({ type: 'resource', resource: { mimeType: 'application/octet-stream' } });
     await harness.close();
   });
 
@@ -751,19 +738,38 @@ describe('sw_get_receipt output_dir confinement', () => {
     await harness.close();
   });
 
-  it('leaves output_dir unconfined when SPLITWISE_OUTPUT_DIR is unset', async () => {
+  it('confines output_dir to ~/Downloads/splitwise-mcp when SPLITWISE_OUTPUT_DIR is unset', async () => {
     const harness = await harnessWith(receiptFetch());
     const target = join(outside, 'anywhere');
 
-    const result = await harness.callTool('sw_get_receipt', { id: 3003, output_dir: target });
-    const body = parseToolResult<{ path: string; write_error?: string }>(result);
+    const result = await harness.callTool('sw_get_receipt', { id: 3003, inline: true, output_dir: target });
+    const body = parseToolResult<{ path?: string; write_error?: string; inline: boolean }>(result);
 
     expect(result.isError).toBeFalsy();
-    expect(body.write_error).toBeUndefined();
-    expect(readdirSync(target)).toEqual(['splitwise-receipt-3003.jpg']);
+    expect(body.path).toBeUndefined();
+    expect(body.write_error).toMatch(/outside the allowed directories/);
+    expect(body.inline).toBe(true);
+    expect(readdirSync(outside)).toEqual([]);
 
     await harness.close();
   });
+
+  it('puts a relative output_dir under the root and creates it owner-only', async () => {
+    process.env.SPLITWISE_OUTPUT_DIR = outputDir;
+    const harness = await harnessWith(receiptFetch());
+
+    const body = parseToolResult<{ path: string; write_error?: string }>(
+      await harness.callTool('sw_get_receipt', { id: 3003, output_dir: 'dec/dinner' }),
+    );
+
+    expect(body.write_error).toBeUndefined();
+    expect(body.path).toBe(join(realpathSync(outputDir), 'dec', 'dinner', 'splitwise-receipt-3003.jpg'));
+    expect(statSync(join(outputDir, 'dec')).mode & 0o777).toBe(0o700);
+    expect(statSync(join(outputDir, 'dec', 'dinner')).mode & 0o777).toBe(0o700);
+
+    await harness.close();
+  });
+
 });
 
 // fleet-audit #738: a receipt is financial PII. It must not land in the
@@ -807,6 +813,9 @@ describe('sw_get_receipt file-write defaults', () => {
   });
 
   it('defaults to ~/Downloads/splitwise-mcp (owner-only), not the working directory', async () => {
+    // A HOME where the default dir does not exist yet, so the tool creates it.
+    fakeHome = mkdtempSync(join(tmpdir(), 'sw-receipts-home-fresh-'));
+    process.env.HOME = fakeHome;
     const harness = await harnessWith(fetchJpeg());
 
     const body = parseToolResult<{ path: string }>(

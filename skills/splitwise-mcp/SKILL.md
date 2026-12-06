@@ -40,7 +40,7 @@ Anywhere else, add it to `.mcp.json` in your project (or `~/.claude.json`):
 | Variable | Required | What |
 | --- | --- | --- |
 | `SPLITWISE_API_KEY` | yes | Your Splitwise API key (found at splitwise.com/apps/api) |
-| `SPLITWISE_OUTPUT_DIR` | no | Where sw_get_receipt saves downloaded receipts. Leave blank to use ~/Downloads/splitwise-mcp. When set, a per-call output_dir must be inside it. |
+| `SPLITWISE_OUTPUT_DIR` | no | Where sw_get_receipt saves downloaded receipts. Leave blank to use ~/Downloads/splitwise-mcp. A per-call output_dir always stays inside this directory. |
 | `SPLITWISE_INPUT_DIR` | no | Optional. Lets receipt.path read files from this directory (and nowhere else) when attaching receipts. Leave blank to accept receipts only as base64. |
 <!-- /fleet:setup -->
 
@@ -299,7 +299,7 @@ sw_update_expense(expense_id, description: "Corrected description", cost: "95.00
 - `sw_delete_expense` is a soft delete — restore with `sw_undelete_expense`, then check its `post_state`: in a shared group the other member can delete it again, and the tool reports that as an error naming them
 - Writes to a deleted expense (`sw_update_expense`, `sw_attach_receipt`, `sw_create_comment`) are refused before the preview with who deleted it and when — restore it first
 - The `receipt.original` / `receipt.large` URLs on an expense are **not public** — fetching them without the API key returns 401. Always use `sw_get_receipt`, which fetches them with the server's own credentials
-- `sw_get_receipt` writes into `output_dir`, else `$SPLITWISE_OUTPUT_DIR`, else `~/Downloads/splitwise-mcp` (never the working directory), owner-only (0600), and never overwrites an existing file; with `inline`/`extract_text` and no `output_dir` it writes nothing unless `write: true`
+- `sw_get_receipt` writes into `$SPLITWISE_OUTPUT_DIR`, else `~/Downloads/splitwise-mcp` (never the working directory); `output_dir` picks a folder inside that root (relative paths land under it, anything outside is refused as `write_error`), owner-only (0600), and never overwrites an existing file; with `inline`/`extract_text` and no `output_dir` it writes nothing unless `write: true`
 - That path is on the **server's** filesystem. If you can't read it — a hosted or containerised server — use `inline: true` (bytes) or `extract_text: true` (PDF text) instead of the path
 - `extract_text` only works on PDFs, and only when the PDF has a text layer; a scanned or photographed receipt returns `text_note` instead, and needs `inline: true` to read
 - API default for `sw_list_expenses` is 20 results when `limit` is omitted; `limit` is 1-200 (there is no "all" — page with `next_cursor`, or `offset`)
