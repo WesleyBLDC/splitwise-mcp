@@ -5,8 +5,6 @@ import { resolveCategory } from './_categories.js';
 
 export { clearCategoryCache } from './_categories.js';
 
-type Dict = JsonRecord;
-
 export interface InferredCategory {
   id: number;
   name: string;
@@ -122,7 +120,7 @@ export async function findDuplicates(
   const cost = Number(input.cost);
   return candidates
     .map(asRecord)
-    .filter((e): e is Dict => !!e && Number(e.cost) === cost && typeof e.description === 'string' && similarDescriptions(e.description, input.description))
+    .filter((e): e is JsonRecord => !!e && Number(e.cost) === cost && typeof e.description === 'string' && similarDescriptions(e.description, input.description))
     .map((e) => ({ id: e.id, date: e.date, description: e.description, cost: e.cost, deleted: Boolean(e.deleted_at) }));
 }
 
@@ -147,7 +145,7 @@ export async function resolveEqualSplit(
     const data = await client.request<unknown>('GET', `/get_group/${input.group_id}`);
     members = asArray(asRecord(asRecord(data)?.group)?.members)
       .map(asRecord)
-      .filter((m): m is Dict => typeof m?.id === 'number') as unknown as Member[];
+      .filter((m): m is JsonRecord => typeof m?.id === 'number') as unknown as Member[];
     if (members.length === 0) throw new Error(`Could not read the members of group ${input.group_id}`);
   }
   const resolve = (who: number | string, field: string) =>

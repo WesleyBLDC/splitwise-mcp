@@ -6,8 +6,6 @@ import { asArray, asRecord, type JsonRecord } from '@chrischall/mcp-utils';
 import type { SplitwiseClient } from '../client.js';
 import { perClientCache } from './_cache.js';
 
-type Dict = JsonRecord;
-
 interface Category {
   id: number;
   name: string;
@@ -30,7 +28,7 @@ function indexCatalog(raw: unknown): CategoryCatalog {
     if (!parent || typeof parent.name !== 'string') continue;
     const children = asArray(parent.subcategories)
       .map(asRecord)
-      .filter((c): c is Dict => typeof c?.id === 'number' && typeof c.name === 'string')
+      .filter((c): c is JsonRecord => typeof c?.id === 'number' && typeof c.name === 'string')
       .map((c) => ({ id: c.id as number, name: c.name as string, parent: parent.name as string }));
     subs.push(...children);
     parents.set(parent.name.toLowerCase(), children);
@@ -57,10 +55,10 @@ export function clearCategoryCache(): void {
  * Splitwise's own records add icon URLs per category, which cost the model
  * tokens and carry nothing it can use.
  */
-export function compactCategories(catalog: CategoryCatalog): { categories: Dict[] } {
+export function compactCategories(catalog: CategoryCatalog): { categories: JsonRecord[] } {
   const categories = asArray(asRecord(catalog.raw)?.categories)
     .map(asRecord)
-    .filter((parent): parent is Dict => typeof parent?.name === 'string')
+    .filter((parent): parent is JsonRecord => typeof parent?.name === 'string')
     .map((parent) => ({
       id: parent.id,
       name: parent.name,

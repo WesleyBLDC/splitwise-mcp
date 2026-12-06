@@ -3,8 +3,6 @@ import { asRecord, buildQueryString, mapWithConcurrency, type JsonRecord } from 
 import type { SplitwiseClient } from '../client.js';
 import { compactExpense, nameOf, rowExpense } from '../project.js';
 
-type Dict = JsonRecord;
-
 /** Splitwise's own page cap; the scan reads this many per request. */
 export const UPSTREAM_PAGE = 200;
 /** Records one call may read before it hands back a cursor instead. */
@@ -151,9 +149,9 @@ export async function scanExpenses(
 }
 
 /** One comment, as a reconciliation reads it: who said what, and when. */
-function compactComment(raw: unknown): Dict {
+function compactComment(raw: unknown): JsonRecord {
   const c = asRecord(raw) ?? {};
-  const out: Dict = {
+  const out: JsonRecord = {
     id: c.id,
     author: nameOf(asRecord(c.user)),
     content: c.content,
@@ -172,10 +170,10 @@ const COMMENT_FETCH_CONCURRENCY = 5;
  * usually written there. Only rows that HAVE comments are fetched, and only the
  * first {@link MAX_COMMENT_ROWS} of them, one request each, a few at a time.
  */
-export async function attachComments(client: SplitwiseClient, raws: unknown[], rows: Dict[]): Promise<{ truncated: boolean }> {
+export async function attachComments(client: SplitwiseClient, raws: unknown[], rows: JsonRecord[]): Promise<{ truncated: boolean }> {
   const withComments = raws
     .map((raw, index) => ({ expense: asRecord(raw), index }))
-    .filter((t): t is { expense: Dict; index: number } => t.expense !== undefined && Number(t.expense.comments_count) > 0);
+    .filter((t): t is { expense: JsonRecord; index: number } => t.expense !== undefined && Number(t.expense.comments_count) > 0);
   const targets = withComments.slice(0, MAX_COMMENT_ROWS);
   await mapWithConcurrency(targets, COMMENT_FETCH_CONCURRENCY, async ({ expense, index }) => {
     const data = await client.request<unknown>('GET', `/get_comments${buildQueryString({ expense_id: expense.id as number })}`);
@@ -188,9 +186,9 @@ export async function attachComments(client: SplitwiseClient, raws: unknown[], r
 export type ListView = 'compact' | 'full' | 'rows';
 
 /** One record on the requested rung; `full` is Splitwise's record untouched. */
-export function projectForList(view: ListView, raw: unknown): Dict {
+export function projectForList(view: ListView, raw: unknown): JsonRecord {
   if (view === 'rows') return rowExpense(raw);
   if (view === 'compact') return compactExpense(raw);
-  return (asRecord(raw) ?? {}) as Dict;
+  return (asRecord(raw) ?? {}) as JsonRecord;
 }
 

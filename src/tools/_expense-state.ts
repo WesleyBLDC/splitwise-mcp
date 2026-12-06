@@ -2,10 +2,8 @@ import { ApiError, asRecord, type JsonRecord } from '@chrischall/mcp-utils';
 import type { SplitwiseClient } from '../client.js';
 import { nameOf } from '../project.js';
 
-type Dict = JsonRecord;
-
 /** The expense from a `GET /get_expense/{id}` response, or undefined when it has none. */
-export async function readExpense(client: SplitwiseClient, id: number): Promise<Dict | undefined> {
+export async function readExpense(client: SplitwiseClient, id: number): Promise<JsonRecord | undefined> {
   const data = await client.request<unknown>('GET', `/get_expense/${id}`);
   return asRecord(asRecord(data)?.expense);
 }
@@ -16,7 +14,7 @@ export async function readExpense(client: SplitwiseClient, id: number): Promise<
  * seconds, so "the request succeeded" and "the expense is live" are different
  * facts, and only this one answers the second.
  */
-export function postState(expense: Dict): Dict {
+export function postState(expense: JsonRecord): JsonRecord {
   return {
     id: expense.id,
     deleted_at: expense.deleted_at ?? null,
@@ -27,12 +25,12 @@ export function postState(expense: Dict): Dict {
 }
 
 /** "by Sam Doe at 2026-10-02T09:15:00Z", from whatever of the two Splitwise reported. */
-function deletedBy(expense: Dict): string {
+function deletedBy(expense: JsonRecord): string {
   const who = nameOf(asRecord(expense.deleted_by)) ?? 'unknown';
   return `by ${who} at ${String(expense.deleted_at)}`;
 }
 
-export function deletedError(id: number, expense: Dict): Error {
+export function deletedError(id: number, expense: JsonRecord): Error {
   return new Error(
     `Splitwise expense ${id} is deleted (${deletedBy(expense)}); restore it with sw_undelete_expense first. ` +
       'Splitwise answers a write to a deleted expense with a bare 403 "you do not have permission".',
@@ -80,7 +78,7 @@ export function withPostState(data: unknown): unknown {
  * After a restore, read the expense back. Still deleted is an error that names
  * who deleted it and when — never `{success: true}`.
  */
-export async function verifyRestored(client: SplitwiseClient, id: number, data: unknown): Promise<Dict> {
+export async function verifyRestored(client: SplitwiseClient, id: number, data: unknown): Promise<JsonRecord> {
   const expense = await readExpense(client, id);
   if (!expense) {
     return { ...(asRecord(data) ?? {}), post_state: null, note: `Could not re-read expense ${id} to confirm the restore` };
