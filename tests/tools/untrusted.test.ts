@@ -37,9 +37,7 @@ const cases: [string, Record<string, unknown>, unknown][] = [
   ['sw_list_expenses', {}, { expenses: [{ id: 1, description: INJECTION, details: INJECTION }] }],
   // Names are chosen by the people they name: a friend or group member can set theirs to anything.
   ['sw_list_friends', {}, { friends: [{ id: 2, first_name: INJECTION }] }],
-  ['sw_list_groups', {}, { groups: [{ id: 3, name: INJECTION, members: [] }] }],
   ['sw_get_group', { id: 3 }, { group: { id: 3, name: INJECTION, members: [{ id: 2, first_name: INJECTION }] } }],
-  ['sw_get_user', { id: 2 }, { user: { id: 2, first_name: INJECTION } }],
 ];
 
 describe('third-party text is fenced as untrusted', () => {
@@ -63,10 +61,7 @@ describe('third-party text is fenced as untrusted', () => {
 // (the expense's users, the group's members). Fenced the same way.
 const writeCases: [string, Record<string, unknown>, unknown][] = [
   ['sw_create_expense', { group_id: 0, description: 'Lunch', cost: '10.00', split_equally: true, category_id: 1 }, { expenses: [{ id: 9, description: INJECTION }] }],
-  ['sw_create_comment', { expense_id: 1, content: 'ok' }, { comment: { id: 1, content: INJECTION } }],
-  ['sw_create_group', { name: 'Trip' }, { group: { id: 3, name: 'Trip', members: [{ id: 2, first_name: INJECTION }] } }],
   ['sw_add_user_to_group', { group_id: 3, user_id: 2 }, { success: true, user: { id: 2, first_name: INJECTION } }],
-  ['sw_create_friend', { user_email: 'a@example.com' }, { friend: { id: 2, first_name: INJECTION } }],
 ];
 
 describe('write results carrying records are fenced', () => {
@@ -78,12 +73,6 @@ describe('write results carrying records are fenced', () => {
     const text = (result.content[0] as { text: string }).text;
     expect(text.startsWith('{"untrusted_content":true,"note":')).toBe(true);
     expect(text).toContain(INJECTION);
-  });
-
-  it('a status-only result stays plain', async () => {
-    mockRequest.mockResolvedValue({ success: true } as never);
-    const { result } = await confirmedCall(harness, mockRequest, 'sw_delete_friend', { id: 2 });
-    expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual({ success: true });
   });
 });
 

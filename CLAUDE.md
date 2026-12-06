@@ -28,8 +28,10 @@ src/
   index.ts        # MCP server entry — calls runMcp() from @chrischall/mcp-utils
                   #   with name/version/banner + the register*Tools array
   client.ts       # SplitwiseClient (createApiClient wrapper) + exported `client`
-                  #   singleton; reads SPLITWISE_API_KEY, 1× 2s retry, 30s timeout,
-                  #   16 MiB response cap (receipts: 25 MiB per call)
+                  #   singleton; reads SPLITWISE_API_KEY, one 429 retry (Retry-After
+                  #   else 2s), 30s timeout, 16 MiB response cap (receipts: 25 MiB)
+  project.ts      # view projections (compact / full / rows): compactExpense,
+                  #   rowExpense, viewFriends, viewGroups, nameOf
   tools/
     user.ts       # sw_get_current_user, sw_get_user, sw_update_user
     groups.ts     # sw_list_groups, sw_get_group, sw_create_group,
@@ -71,6 +73,8 @@ src/
                   #   withToolMeta() for the mcp-utils-registered writes/batch/confirm
     _brief.ts     # view:"brief" for the canonical reads (sw_list_friends = whats-due,
                   #   sw_get_notifications = whats-new): lines in the untrusted envelope
+    healthcheck.ts # sw_healthcheck: credential source + one authenticated probe
+    _untrusted.ts # swUntrustedResult / swUntrustedEnvelope and the envelope rule
     batch.ts      # sw_confirm (registerConfirmTool) + sw_batch (registerBatchTool),
                   #   registered LAST — sw_batch lists the writes before it
 ```

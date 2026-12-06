@@ -25,10 +25,8 @@ export const SW_VIEWS = ['compact', 'full'] as const;
 
 const LABEL = 'splitwise-mcp';
 
-type Dict = JsonRecord;
-
 /** "Sam Doe" from the first/last pair Splitwise returns on every user shape. */
-export function nameOf(user: Dict | undefined): string | undefined {
+export function nameOf(user: JsonRecord | undefined): string | undefined {
   if (!user) return undefined;
   const parts = [user.first_name, user.last_name].filter((p): p is string => typeof p === 'string' && p !== '');
   return parts.length > 0 ? parts.join(' ') : undefined;
@@ -53,7 +51,7 @@ export const PERSON_VIEW_NOTE =
  * person up — and so does `registration_status`, which is how a caller knows
  * an invite has not been accepted.
  */
-export function compactPerson(raw: unknown): Dict {
+export function compactPerson(raw: unknown): JsonRecord {
   const u = asRecord(raw) ?? {};
   // `pruneUndefined`, so an optional field is ABSENT rather than
   // present-and-undefined: "not reported" and "none" have to stay different
@@ -77,7 +75,7 @@ export function compactPerson(raw: unknown): Dict {
  * `simplified_debts` answers "who owes whom" and the pair differ only when
  * simplification is on — `full` has both.
  */
-export function compactGroup(raw: unknown): Dict {
+export function compactGroup(raw: unknown): JsonRecord {
   const g = asRecord(raw) ?? {};
   return pruneUndefined({
     id: g.id,
@@ -106,7 +104,7 @@ export function compactGroup(raw: unknown): Dict {
  * `expense_bundle_id`, `creation_method`) that were `false`/`null`/`"offline"`
  * on every expense in a live account.
  */
-export function compactExpense(raw: unknown): Dict {
+export function compactExpense(raw: unknown): JsonRecord {
   const e = asRecord(raw) ?? {};
   return pruneUndefined({
     id: e.id,
@@ -146,7 +144,7 @@ export function compactExpense(raw: unknown): Dict {
   });
 }
 
-function hasReceipt(e: Dict): boolean {
+function hasReceipt(e: JsonRecord): boolean {
   return typeof asRecord(e.receipt)?.original === 'string';
 }
 
@@ -157,7 +155,7 @@ function hasReceipt(e: Dict): boolean {
  * that, and a "which of these are duplicates / who deleted what" pass needs
  * none of it. `sw_get_expense` has the rest.
  */
-export function rowExpense(raw: unknown): Dict {
+export function rowExpense(raw: unknown): JsonRecord {
   const e = asRecord(raw) ?? {};
   return pruneUndefined({
     id: e.id,
@@ -184,7 +182,7 @@ export const EXPENSE_LIST_VIEWS = [...SW_VIEWS, 'rows'] as const;
  * fifty good ones is a hole in the middle of an answer, and indistinguishable
  * from an expense with no content.
  */
-function projectList(view: View, payload: unknown, key: string, map: (item: unknown) => Dict, context: string): unknown {
+function projectList(view: View, payload: unknown, key: string, map: (item: unknown) => JsonRecord, context: string): unknown {
   if (view !== 'compact') return payload;
   return projectOrRaw(
     payload,
@@ -203,7 +201,7 @@ export const viewFriends = (view: View, p: unknown): unknown => projectList(view
 export const viewExpenses = (view: View, p: unknown): unknown => projectList(view, p, 'expenses', compactExpense, 'GET /get_expenses');
 
 /** One record under `<key>` rather than an array of them. */
-function projectOne(view: View, payload: unknown, key: string, map: (item: unknown) => Dict, context: string): unknown {
+function projectOne(view: View, payload: unknown, key: string, map: (item: unknown) => JsonRecord, context: string): unknown {
   if (view !== 'compact') return payload;
   return projectOrRaw(
     payload,
