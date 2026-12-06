@@ -15,6 +15,10 @@ import { assertNotDeleted, explainForbidden } from './_expense-state.js';
 import { moneyMeta } from './hints.js';
 import { BRIEF_NOTIFICATION_CAP, notificationsBrief } from './_brief.js';
 import { compactCategories, loadCategories } from './_categories.js';
+import { perClientCache } from './_cache.js';
+
+/** Splitwise's currency list is static reference data: one fetch per client per day. */
+const currencyCache = perClientCache(24 * 60 * 60 * 1000, (client) => client.request<unknown>('GET', '/get_currencies'));
 
 export function registerUtilityTools(server: McpServer, client: SplitwiseClient): void {
   server.registerTool(
@@ -27,14 +31,25 @@ export function registerUtilityTools(server: McpServer, client: SplitwiseClient)
         aliases: ['splitwise', 'anything new', 'recent activity', 'activity', 'new expenses'],
       }),
       inputSchema: z.object({
+        updated_after: z
+          .string()
+          .describe('ISO 8601 datetime: only activity after this moment. Use it for "what is new since…"; without it Splitwise returns its whole (large) recent feed.')
+          .optional(),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(500)
+          .describe('Most recent notifications to return. Omit for Splitwise\'s maximum.')
+          .optional(),
         view: z
           .enum([...SW_VIEWS, 'brief'])
           .describe(`Response shape. compact (default) drops the avatar URLs; "full" returns Splitwise's whole record; "brief" is one line per notification (text — ISO date — kind, e.g. "expense added"), at most ${BRIEF_NOTIFICATION_CAP} with a "-- N of M shown" note past that, "-- none" when there is no activity.`)
           .optional(),
       }),
     },
-    async ({ view }) => {
-      const data = await client.request('GET', '/get_notifications');
+    async ({ view, updated_after, limit }) => {
+      const data = await client.request('GET', `/get_notifications${buildQueryString({ updated_after, limit })}`);
       if (view === 'brief') return notificationsBrief(data);
       return swUntrustedResult(viewGeneric(resolveView(view, SW_VIEWS), data));
     },
@@ -63,14 +78,11 @@ export function registerUtilityTools(server: McpServer, client: SplitwiseClient)
     'sw_get_currencies',
     {
       description:
-        'Get all Splitwise-supported currency codes and units. Use the currency_code value when creating expenses in non-default currencies.',
+        'Get all Splitwise-supported currency codes and units. Use the currency_code value when creating expenses in non-default currencies. Cached for a day.',
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: moneyMeta('lookup'),
     },
-    async () => {
-      const data = await client.request('GET', '/get_currencies');
-      return minifiedResult(data);
-    },
+    async () => minifiedResult(await currencyCache.get(client)),
   );
 
   server.registerTool(

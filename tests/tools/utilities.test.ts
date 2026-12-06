@@ -36,6 +36,12 @@ describe('sw_get_notifications', () => {
     expect(mockRequest).toHaveBeenCalledWith('GET', '/get_notifications');
     expect(result.isError).toBeFalsy();
   });
+
+  it('passes updated_after and limit through to Splitwise', async () => {
+    mockRequest.mockResolvedValue({ notifications: [] });
+    await harness.callTool('sw_get_notifications', { updated_after: '2026-12-01T00:00:00Z', limit: 10 });
+    expect(mockRequest).toHaveBeenCalledWith('GET', '/get_notifications?updated_after=2026-12-01T00%3A00%3A00Z&limit=10');
+  });
 });
 
 describe('sw_get_categories', () => {

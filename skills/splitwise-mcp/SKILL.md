@@ -97,7 +97,7 @@ API key auth — no login flow or token rotation. The key is attached to every r
 ### Utilities
 | Tool | Description |
 |------|-------------|
-| `sw_get_notifications(view?)` | Recent activity feed for the current user |
+| `sw_get_notifications(updated_after?, limit?, view?)` | Recent activity feed for the current user; pass `updated_after` for "what's new since…" instead of pulling the whole feed |
 | `sw_get_categories` | Hierarchical list of expense categories (use `id` as `category_id`) |
 | `sw_get_currencies` | List of supported currency codes |
 
@@ -196,8 +196,10 @@ The other eighteen tools take no `view`, each for its own reason:
 - **`sw_get_receipt`** is the one tool the media rung is documented never to
   touch: its PRODUCT is the image. Stripping there would not shrink the answer,
   it would delete it.
-- **`sw_get_categories` and `sw_get_currencies`** are static reference lists —
-  already narrow, no media, and every field on them is the answer.
+- **`sw_get_categories` and `sw_get_currencies`** are static reference lists,
+  cached per server (categories an hour, currencies a day). Categories default
+  to a compact parent/subcategory list of ids and names; `view: "full"` adds
+  Splitwise's icon URLs.
 - **`sw_healthcheck`** answers reachability and auth.
 - **The fifteen writes** (`sw_create_expense`, `sw_update_expense`,
   `sw_attach_receipt`, `sw_delete_expense`, `sw_undelete_expense`, `sw_create_group`,
