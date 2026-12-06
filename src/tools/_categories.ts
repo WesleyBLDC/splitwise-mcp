@@ -4,6 +4,7 @@
 
 import { asArray, asRecord, type JsonRecord } from '@chrischall/mcp-utils';
 import type { SplitwiseClient } from '../client.js';
+import { perClientCache } from './_cache.js';
 
 type Dict = JsonRecord;
 
@@ -20,14 +21,6 @@ export interface CategoryCatalog {
   parents: Map<string, Category[]>;
 }
 
-/** Categories barely change; one fetch per client per hour. Keyed by client: a hosted server has one per user. */
-const CATEGORY_TTL_MS = 60 * 60 * 1000;
-let categoryCache = new WeakMap<SplitwiseClient, { at: number; catalog: Promise<CategoryCatalog> }>();
-
-/** Forget every cached catalog (tests). */
-export function clearCategoryCache(): void {
-  categoryCache = new WeakMap();
-}
 
 function indexCatalog(raw: unknown): CategoryCatalog {
   const subs: Category[] = [];
@@ -45,14 +38,18 @@ function indexCatalog(raw: unknown): CategoryCatalog {
   return { raw, subs, parents };
 }
 
+/** Categories barely change: one fetch per client per hour. */
+const categoryCache = perClientCache(60 * 60 * 1000, (client) =>
+  client.request<unknown>('GET', '/get_categories').then(indexCatalog),
+);
+
 export function loadCategories(client: SplitwiseClient): Promise<CategoryCatalog> {
-  const cached = categoryCache.get(client);
-  if (cached && Date.now() - cached.at < CATEGORY_TTL_MS) return cached.catalog;
-  const catalog = client.request<unknown>('GET', '/get_categories').then(indexCatalog);
-  // A failed fetch must not be cached as the answer for the next hour.
-  catalog.catch(() => categoryCache.delete(client));
-  categoryCache.set(client, { at: Date.now(), catalog });
-  return catalog;
+  return categoryCache.get(client);
+}
+
+/** Forget every cached catalog (tests). */
+export function clearCategoryCache(): void {
+  categoryCache.clear();
 }
 
 /**

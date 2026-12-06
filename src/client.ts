@@ -190,7 +190,8 @@ export class SplitwiseClient {
     return createApiClient({
       baseUrl,
       serviceName: service,
-      retry: { count: 1, delayMs: 2000 },
+      // Splitwise documents a 429 as "slow down and retry after a short delay": honor its Retry-After when sent (capped at 30s), else wait 2s.
+      retry: { count: 1, delayMs: 2000, honorRetryAfter: true },
       timeout: 30_000,
       maxResponseBytes: MAX_RESPONSE_BYTES,
       ...(authenticated ? { getToken: () => this.requireKey() } : {}),

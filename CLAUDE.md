@@ -41,6 +41,8 @@ src/
                   #   sw_undelete_expense
     _list.ts      # sw_list_expenses' local filters, cursor scan (200/page,
                   #   1000-record budget), rows view, inline comments
+    _cache.ts     # perClientCache: per-client TTL cache for reference data,
+                  #   failed fetches evicted
     _categories.ts # category catalog: one cached fetch per client per hour,
                   #   shared by sw_get_categories (compact/full) and resolveCategory
     _create.ts    # create pre-flight: chooseCategory (name, id or inferred), category
@@ -128,7 +130,7 @@ write-verification, transport archetypes, testing traps) live in
 ## Gotchas
 
 - **ESM + NodeNext**: imports must use `.js` extensions even for `.ts` source files (e.g. `import { SplitwiseClient } from './client.js'`).
-- **Rate limiting**: 429 retries once after 2s (via `createApiClient`'s `retry`), then throws `Rate limited by Splitwise API`. Splitwise rate limits are undocumented.
+- **Rate limiting**: a 429 retries once, after Splitwise's `Retry-After` when it sends one (capped at 30s) else 2s (via `createApiClient`'s `retry`), then throws `Rate limited by Splitwise API`. Only 429 is retried, never a network error or timeout, so a write is never sent twice. Splitwise documents its limits only as "fairly lenient"; reference data (categories 1h, currencies 24h) is cached per client through `perClientCache` (`src/tools/_cache.ts`).
 - **Deferred config error**: `SplitwiseClient` does **not** throw at startup when `SPLITWISE_API_KEY` is missing/blank/`"undefined"`/`"null"`/unsubstituted `${...}` — it reads the key through `deferredEnv`, stores the error, and re-raises it (a `no_credential` `McpToolError` whose hint says where to get a key) on the first tool request. This lets the server boot and answer the host's install-time `tools/list` smoke test without a key. A 401 from the API surfaces as `SPLITWISE_API_KEY is invalid or missing`.
 - **Build before run**: `dist/` must exist. `npm run build` runs `tsc` (→ `dist/index.js` + per-file output) and then `mcp-utils-bundle` to `dist/bundle.js` (the mcpb manifest entry point).
 - **`cost` as strings**: Splitwise wants decimal strings (`"25.00"`), not numbers — `paid_share`/`owed_share` likewise.
