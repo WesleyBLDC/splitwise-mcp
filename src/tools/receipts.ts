@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
-import { minifiedResult, imageResult, writeUniqueFile } from '@chrischall/mcp-utils';
+import { minifiedResult, imageResult, withTimeout, writeUniqueFile } from '@chrischall/mcp-utils';
 import type { SplitwiseClient } from '../client.js';
 import { UNTRUSTED_DESCRIPTION_SUFFIX, swUntrustedEnvelope } from './_untrusted.js';
 import { moneyMeta } from './hints.js';
-import { PDF_MIME, receiptType, resolveReceiptDir } from './_receipt-output.js';
+import { PDF_MIME, assertReceiptSource, receiptType, resolveReceiptDir } from './_receipt-output.js';
 
 /** Splitwise's receipt object on an expense — either rendition can be null. */
 interface ExpenseReceipt {
@@ -19,6 +19,14 @@ const MAX_INLINE_BYTES = 4 * 1024 * 1024;
 
 /** Cap on extracted characters, so a long PDF can't flood the result. */
 const MAX_TEXT_CHARS = 100_000;
+
+/**
+ * Limits on parsing a receipt PDF, which any group member can upload. A real
+ * receipt is a page or two; past the page cap, or the time budget, the text
+ * is not extracted and the caller is pointed at inline:true instead.
+ */
+const MAX_PDF_PAGES = 50;
+const PDF_EXTRACT_TIMEOUT_MS = 15_000;
 
 /**
  * Cap on a receipt download. Bounds the body read (a Content-Length over it is
@@ -43,7 +51,10 @@ async function extractPdfText(bytes: Uint8Array): Promise<string> {
   // Copy: pdf.js transfers/detaches the buffer it is handed, and the caller
   // still needs these bytes for the base64 and the file write.
   const doc = await getDocumentProxy(Uint8Array.from(bytes));
-  const { text } = await extractText(doc, { mergePages: true });
+  if (doc.numPages > MAX_PDF_PAGES) {
+    throw new Error(`the PDF has ${doc.numPages} pages, over the ${MAX_PDF_PAGES}-page limit for text extraction`);
+  }
+  const { text } = await withTimeout(extractText(doc, { mergePages: true }), PDF_EXTRACT_TIMEOUT_MS);
   return (Array.isArray(text) ? text.join('\n') : text).trim();
 }
 
@@ -120,6 +131,7 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
       }
       const served: ReceiptSize = receipt?.[wanted] ? wanted : fallback;
 
+      assertReceiptSource(url);
       const asset = await client.fetchAsset(url, { maxBytes: MAX_RECEIPT_BYTES });
       if (asset.bytes.length === 0) {
         throw new Error(`Splitwise returned an empty receipt body for expense ${id}.`);

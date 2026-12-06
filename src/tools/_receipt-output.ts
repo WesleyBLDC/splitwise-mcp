@@ -1,6 +1,6 @@
-// Where sw_get_receipt may write, and what it says a downloaded receipt is.
-// Both are pure policy with no MCP or HTTP in them, so the tool reads as
-// "decide, then act" and each rule is testable on its own.
+// sw_get_receipt policy: which hosts a receipt may be downloaded from, where
+// it may be written, and what it says a downloaded receipt is. Pure rules with
+// no MCP or HTTP in them, so the tool reads as "decide, then act".
 
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -83,4 +83,28 @@ export function receiptType(bytes: Uint8Array): ReceiptType {
   const sniffed = sniffMimeBytes(bytes);
   const ext = sniffed === undefined ? undefined : RECEIPT_EXTENSIONS[sniffed];
   return sniffed !== undefined && ext !== undefined ? { mime: sniffed, ext, known: true } : UNKNOWN_RECEIPT;
+}
+
+/**
+ * Refuse a receipt URL that is not Splitwise's: its own API host, or its S3
+ * bucket (virtual-hosted or path-style). The URL comes from an expense record,
+ * and without this the server would fetch any https host it was handed,
+ * internal ones included. Redirects Splitwise itself issues are followed.
+ */
+export function assertReceiptSource(url: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error('The expense carries a receipt URL that is not a valid URL.');
+  }
+  const host = parsed.hostname.toLowerCase();
+  const allowed =
+    host === 'splitwise.com' ||
+    host.endsWith('.splitwise.com') ||
+    host === 'splitwise.s3.amazonaws.com' ||
+    (host === 's3.amazonaws.com' && parsed.pathname.startsWith('/splitwise/'));
+  if (!allowed) {
+    throw new Error(`Refusing to download a receipt from ${host}: receipts are only fetched from Splitwise or its storage.`);
+  }
 }
