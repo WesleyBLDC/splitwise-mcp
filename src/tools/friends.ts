@@ -13,7 +13,8 @@ export function registerFriendTools(server: McpServer, client: SplitwiseClient):
     'sw_list_friends',
     {
       description:
-        "List all Splitwise friends. Use this to resolve a friend's name to a user_id before adding them to a group or building a custom expense split. The compact default returns id, name (first_name + last_name joined), email, registration_status and any non-empty balance per friend; pass view:'full' for Splitwise's raw records, which keep first_name and last_name separate. " + UNTRUSTED_DESCRIPTION_SUFFIX,
+        "List all Splitwise friends. Use this to resolve a friend's name to a user_id before adding them to a group or building a custom expense split. The compact default returns id, name (first_name + last_name joined), email, registration_status and any non-empty balance per friend; pass view:'full' for Splitwise's raw records, which keep first_name and last_name separate. " +
+        UNTRUSTED_DESCRIPTION_SUFFIX,
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: moneyMeta('whats-due', {
         canonical: true,
@@ -22,7 +23,9 @@ export function registerFriendTools(server: McpServer, client: SplitwiseClient):
       inputSchema: z.object({
         view: z
           .enum([...SW_VIEWS, 'brief'])
-          .describe(`Response shape. ${PERSON_VIEW_NOTE} "brief" answers "what do I owe / who owes me": one line per friend with an outstanding balance (name — no date — "owes you <amount>" or "you owe <amount>"), inside the untrusted-data envelope, then a "-- N settled up" note; "-- none" when nothing is owed either way.`)
+          .describe(
+            `Response shape. ${PERSON_VIEW_NOTE} "brief" answers "what do I owe / who owes me": one line per friend with an outstanding balance (name — no date — "owes you <amount>" or "you owe <amount>"), inside the untrusted-data envelope, then a "-- N settled up" note; "-- none" when nothing is owed either way.`,
+          )
           .optional(),
       }),
     },
@@ -36,8 +39,7 @@ export function registerFriendTools(server: McpServer, client: SplitwiseClient):
   server.registerTool(
     'sw_create_friend',
     {
-      description:
-        `Add a Splitwise friend by email (sends them an invite). ${CONFIRM_FLOW_SENTENCE}`,
+      description: `Add a Splitwise friend by email (sends them an invite). ${CONFIRM_FLOW_SENTENCE}`,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
       _meta: moneyMeta('change'),
       inputSchema: z.object({
@@ -70,8 +72,7 @@ export function registerFriendTools(server: McpServer, client: SplitwiseClient):
   server.registerTool(
     'sw_delete_friend',
     {
-      description:
-        `Remove a Splitwise friendship by user id. ${CONFIRM_FLOW_SENTENCE}`,
+      description: `Remove a Splitwise friendship by user id. ${CONFIRM_FLOW_SENTENCE}`,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
       _meta: moneyMeta('change'),
       inputSchema: z.object({

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
-import { createHmac } from 'crypto';
+import { createHmac } from 'node:crypto';
 import { registerExpenseTools } from '../../src/tools/expenses.js';
 import { registerUploadTools } from '../../src/tools/uploads.js';
 import { loadReceipt } from '../../src/tools/_receipt.js';
@@ -39,7 +39,14 @@ afterAll(async () => {
   mockAsset.mockRestore();
 });
 
-type Minted = { upload_id: string; upload_url: string; method: string; headers: Record<string, string>; expires_at: string; curl: string };
+type Minted = {
+  upload_id: string;
+  upload_url: string;
+  method: string;
+  headers: Record<string, string>;
+  expires_at: string;
+  curl: string;
+};
 
 describe('sw_get_upload_url', () => {
   it('setup', async () => {
@@ -49,8 +56,11 @@ describe('sw_get_upload_url', () => {
     });
   });
 
-  it('mints a signed PUT bound to the key and content type, in this registration\'s up/ space', async () => {
-    const result = await harness.callTool('sw_get_upload_url', { filename: 'Receipt 1.PNG', content_type: 'image/png' });
+  it("mints a signed PUT bound to the key and content type, in this registration's up/ space", async () => {
+    const result = await harness.callTool('sw_get_upload_url', {
+      filename: 'Receipt 1.PNG',
+      content_type: 'image/png',
+    });
     expect(result.isError).toBeFalsy();
     const minted = parseToolResult<Minted>(result);
     expect(minted.upload_id).toMatch(/^up\/[0-9a-f-]{36}\/Receipt_1.PNG$/);
@@ -68,7 +78,9 @@ describe('sw_get_upload_url', () => {
   });
 
   it('normalises image/jpg and refuses types Splitwise does not take', async () => {
-    const jpg = parseToolResult<Minted>(await harness.callTool('sw_get_upload_url', { filename: 'a.jpg', content_type: 'image/JPG' }));
+    const jpg = parseToolResult<Minted>(
+      await harness.callTool('sw_get_upload_url', { filename: 'a.jpg', content_type: 'image/JPG' }),
+    );
     expect(jpg.headers['Content-Type']).toBe('image/jpeg');
     const html = await harness.callTool('sw_get_upload_url', { filename: 'a.html', content_type: 'text/html' });
     expect(html.isError).toBe(true);
@@ -95,14 +107,19 @@ describe('sw_get_upload_url', () => {
 describe('receipt.upload_id', () => {
   it('fetches the upload through a signed GET and validates it like any other receipt', async () => {
     mockAsset.mockResolvedValue({ status: 200, contentType: 'image/png', headers: new Headers(), bytes: PNG });
-    const receipt = await loadReceipt({ upload_id: 'up/1b4e28ba-2fa1-11d2-883f-0016d3cca427/r.png', filename: 'r.png' }, client);
+    const receipt = await loadReceipt(
+      { upload_id: 'up/1b4e28ba-2fa1-11d2-883f-0016d3cca427/r.png', filename: 'r.png' },
+      client,
+    );
     expect(receipt.mimeType).toBe('image/png');
     expect(receipt.summary.bytes).toBe(PNG.length);
     const [url, opts] = mockAsset.mock.calls[0]!;
     const parsed = new URL(url);
     expect(`${parsed.origin}${parsed.pathname}`).toBe(`${BASE}/up/1b4e28ba-2fa1-11d2-883f-0016d3cca427/r.png`);
     const exp = parsed.searchParams.get('exp');
-    expect(parsed.searchParams.get('sig')).toBe(hmac(`reg_abc123/up/1b4e28ba-2fa1-11d2-883f-0016d3cca427/r.png\n${exp}`));
+    expect(parsed.searchParams.get('sig')).toBe(
+      hmac(`reg_abc123/up/1b4e28ba-2fa1-11d2-883f-0016d3cca427/r.png\n${exp}`),
+    );
     expect(opts).toEqual({ maxBytes: 10 * 1024 * 1024 });
   });
 
@@ -130,19 +147,22 @@ describe('receipt.upload_id', () => {
 
   it('needs exactly one source', async () => {
     await expect(
-      loadReceipt({ upload_id: 'up/1b4e28ba-2fa1-11d2-883f-0016d3cca427/r.png', base64: 'iVBORw0K', filename: 'r.png' }, client),
+      loadReceipt(
+        { upload_id: 'up/1b4e28ba-2fa1-11d2-883f-0016d3cca427/r.png', base64: 'iVBORw0K', filename: 'r.png' },
+        client,
+      ),
     ).rejects.toThrow(/exactly one of/);
   });
 
   it('says what happened when the upload is missing or expired', async () => {
     const { ApiError } = await import('@chrischall/mcp-utils');
     mockAsset.mockRejectedValue(new ApiError(404, 'not found'));
-    await expect(loadReceipt({ upload_id: 'up/1b4e28ba-2fa1-11d2-883f-0016d3cca427/r.png', filename: 'r.png' }, client)).rejects.toThrow(
-      /No upload found.*sw_get_upload_url/,
-    );
+    await expect(
+      loadReceipt({ upload_id: 'up/1b4e28ba-2fa1-11d2-883f-0016d3cca427/r.png', filename: 'r.png' }, client),
+    ).rejects.toThrow(/No upload found.*sw_get_upload_url/);
   });
 
-  it('works end to end on sw_attach_receipt, and the preview binds the file\'s sha256', async () => {
+  it("works end to end on sw_attach_receipt, and the preview binds the file's sha256", async () => {
     mockAsset.mockResolvedValue({ status: 200, contentType: 'image/png', headers: new Headers(), bytes: PNG });
     mockMultipart.mockResolvedValue({ expenses: [{ id: 42, receipt: { original: 'https://s3/o.png' } }] } as never);
     const { phase1, result } = await confirmedCall(harness, mockMultipart, 'sw_attach_receipt', {
@@ -208,7 +228,10 @@ describe('an upload is deleted once Splitwise has it', () => {
     ['sw_create_expense', { group_id: 0, description: 'Placeholder item', cost: '10.00', split_equally: true }],
     ['sw_update_expense', { expense_id: 42 }],
   ])('%s deletes the upload after a successful write', async (tool, args) => {
-    const { result } = await confirmedCall(harness, mockMultipart, tool, { ...args, receipt: { upload_id: ID, filename: 'r.png' } });
+    const { result } = await confirmedCall(harness, mockMultipart, tool, {
+      ...args,
+      receipt: { upload_id: ID, filename: 'r.png' },
+    });
     expect(result.isError).toBeFalsy();
     expect(deletes()).toHaveLength(1);
     expect(parseToolResult<Record<string, unknown>>(result).upload_deleted).toBe(true);

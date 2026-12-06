@@ -66,9 +66,7 @@ export function resolveMember(who: number | string, members: Member[], field: st
     throw new Error(`${field}: user ${who} is not a member of this group`);
   }
   const want = who.trim().toLowerCase();
-  const exact = members.filter(
-    (m) => fullName(m).toLowerCase() === want || (m.email ?? '').toLowerCase() === want,
-  );
+  const exact = members.filter((m) => fullName(m).toLowerCase() === want || (m.email ?? '').toLowerCase() === want);
   const candidates = exact.length > 0 ? exact : members.filter((m) => (m.first_name ?? '').toLowerCase() === want);
   if (candidates.length === 1) return candidates[0]!.id;
   if (candidates.length > 1) {

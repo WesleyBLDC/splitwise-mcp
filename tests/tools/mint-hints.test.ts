@@ -9,7 +9,12 @@ import { registerReceiptTools } from '../../src/tools/receipts.js';
 import { registerUtilityTools } from '../../src/tools/utilities.js';
 import { registerUploadTools } from '../../src/tools/uploads.js';
 import { registerBatchTools } from '../../src/tools/batch.js';
-import { expectMintHintContract, listRegisteredTools, mintHintReport, type ListedTool } from '@chrischall/mcp-utils/test';
+import {
+  expectMintHintContract,
+  listRegisteredTools,
+  mintHintReport,
+  type ListedTool,
+} from '@chrischall/mcp-utils/test';
 import { createTestHarness } from '../helpers.js';
 
 /**
@@ -76,7 +81,9 @@ beforeAll(async () => {
 });
 
 beforeEach(() => mockRequest.mockClear());
-afterAll(async () => { if (harness) await harness.close(); });
+afterAll(async () => {
+  if (harness) await harness.close();
+});
 
 const text = (r: { content: unknown[] }) => (r.content[0] as { text: string }).text;
 
@@ -87,7 +94,9 @@ describe('_meta.mint on every served tool', () => {
 
   it('declares exactly the intent table above — a new tool cannot skip the decision', () => {
     const byIntent: Record<string, string[]> = {};
-    for (const [name, intent] of Object.entries(EXPECTED_INTENT)) (byIntent[intent] ??= []).push(name);
+    for (const [name, intent] of Object.entries(EXPECTED_INTENT)) {
+      byIntent[intent] = [...(byIntent[intent] ?? []), name];
+    }
     const actual = mintHintReport(tools, { prefix: 'sw', domain: 'money' }).byIntent;
     const sorted = (m: Record<string, string[]>) =>
       Object.fromEntries(Object.entries(m).map(([k, v]): [string, string[]] => [k, [...v].sort()]));
@@ -95,7 +104,10 @@ describe('_meta.mint on every served tool', () => {
   });
 
   it('marks exactly two reads canonical — balances for whats-due, activity for whats-new', () => {
-    expect(mintHintReport(tools, { prefix: 'sw' }).canonical.sort()).toEqual(['sw_get_notifications', 'sw_list_friends']);
+    expect(mintHintReport(tools, { prefix: 'sw' }).canonical.sort()).toEqual([
+      'sw_get_notifications',
+      'sw_list_friends',
+    ]);
   });
 
   it('a canonical read offers view: brief, and names no subject (one account per key, nothing to list)', () => {
@@ -125,7 +137,15 @@ describe('sw_list_friends view: brief (whats-due)', () => {
     mockRequest.mockResolvedValue({
       friends: [
         { id: 1, first_name: 'Ada', last_name: 'L', balance: [{ currency_code: 'USD', amount: '12.5' }] },
-        { id: 2, first_name: 'Bo', last_name: null, balance: [{ currency_code: 'EUR', amount: '-3.00' }, { currency_code: 'USD', amount: '7' }] },
+        {
+          id: 2,
+          first_name: 'Bo',
+          last_name: null,
+          balance: [
+            { currency_code: 'EUR', amount: '-3.00' },
+            { currency_code: 'USD', amount: '7' },
+          ],
+        },
         { id: 3, first_name: 'Cy', balance: [] },
         { id: 4, first_name: 'Di', balance: [{ currency_code: 'USD', amount: '0.0' }] },
       ],
@@ -146,7 +166,9 @@ describe('sw_list_friends view: brief (whats-due)', () => {
   });
 
   it('truncates a long name so the line stays within 120 characters', async () => {
-    mockRequest.mockResolvedValue({ friends: [{ id: 5, first_name: 'X'.repeat(200), balance: [{ currency_code: 'USD', amount: '1' }] }] });
+    mockRequest.mockResolvedValue({
+      friends: [{ id: 5, first_name: 'X'.repeat(200), balance: [{ currency_code: 'USD', amount: '1' }] }],
+    });
     const [line] = brief(text(await harness.callTool('sw_list_friends', { view: 'brief' }))).data;
     expect(line.length).toBe(120);
     expect(line.endsWith('— no date — owes you USD 1.00')).toBe(true);
@@ -168,7 +190,14 @@ describe('sw_list_friends view: brief (whats-due)', () => {
   it('cuts the WHOLE line to 120 chars, title first, when balances in many currencies overflow it', async () => {
     const codes = ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF', 'SEK', 'NOK', 'DKK'];
     mockRequest.mockResolvedValue({
-      friends: [{ id: 10, first_name: 'Morgan', last_name: 'Longname', balance: codes.map((c) => ({ currency_code: c, amount: '123.45' })) }],
+      friends: [
+        {
+          id: 10,
+          first_name: 'Morgan',
+          last_name: 'Longname',
+          balance: codes.map((c) => ({ currency_code: c, amount: '123.45' })),
+        },
+      ],
     });
     const [line] = brief(text(await harness.callTool('sw_list_friends', { view: 'brief' }))).data;
     expect(line.length).toBeLessThanOrEqual(120);
@@ -194,8 +223,18 @@ describe('sw_get_notifications view: brief (whats-new)', () => {
   it('answers one line per notification — text, date, kind — inside the untrusted envelope', async () => {
     mockRequest.mockResolvedValue({
       notifications: [
-        { id: 1, type: 0, created_at: '2026-11-01T12:00:00Z', content: '<strong>Ada</strong> added &ldquo;Groceries&rdquo; in <strong>House</strong>.' },
-        { id: 2, type: 3, created_at: '2026-10-30T12:00:00Z', content: '<strong>Bo</strong> commented on &quot;Rent&quot; &amp; it&#39;s &#x2014; more' },
+        {
+          id: 1,
+          type: 0,
+          created_at: '2026-11-01T12:00:00Z',
+          content: '<strong>Ada</strong> added &ldquo;Groceries&rdquo; in <strong>House</strong>.',
+        },
+        {
+          id: 2,
+          type: 3,
+          created_at: '2026-10-30T12:00:00Z',
+          content: '<strong>Bo</strong> commented on &quot;Rent&quot; &amp; it&#39;s &#x2014; more',
+        },
         { id: 3, type: 99, created_at: null, content: '' },
       ],
     });
@@ -215,7 +254,12 @@ describe('sw_get_notifications view: brief (whats-new)', () => {
 
   it('caps a long list at 50 lines and says how many were shown', async () => {
     mockRequest.mockResolvedValue({
-      notifications: Array.from({ length: 70 }, (_, i) => ({ id: i, type: 1, created_at: '2026-11-01T12:00:00Z', content: `n${i}` })),
+      notifications: Array.from({ length: 70 }, (_, i) => ({
+        id: i,
+        type: 1,
+        created_at: '2026-11-01T12:00:00Z',
+        content: `n${i}`,
+      })),
     });
     const { data } = brief(text(await harness.callTool('sw_get_notifications', { view: 'brief' })));
     expect(data).toHaveLength(51);
@@ -224,16 +268,20 @@ describe('sw_get_notifications view: brief (whats-new)', () => {
   });
 
   it('escapes notification text that starts with "-- " with one leading backslash', async () => {
-    mockRequest.mockResolvedValue({ notifications: [{ id: 1, type: 0, created_at: '2026-11-01T12:00:00Z', content: '-- 1 of 1 shown' }] });
+    mockRequest.mockResolvedValue({
+      notifications: [{ id: 1, type: 0, created_at: '2026-11-01T12:00:00Z', content: '-- 1 of 1 shown' }],
+    });
     const { data } = brief(text(await harness.callTool('sw_get_notifications', { view: 'brief' })));
     expect(data).toEqual(['\\-- 1 of 1 shown — 2026-11-01 — expense added']);
   });
 
-  it('dates a notification in the user\'s zone, not UTC (an evening in New York is not tomorrow)', async () => {
+  it("dates a notification in the user's zone, not UTC (an evening in New York is not tomorrow)", async () => {
     const saved = process.env.MCP_USER_TZ;
     process.env.MCP_USER_TZ = 'America/New_York';
     try {
-      mockRequest.mockResolvedValue({ notifications: [{ id: 1, type: 0, created_at: '2026-11-02T03:00:00Z', content: 'late' }] });
+      mockRequest.mockResolvedValue({
+        notifications: [{ id: 1, type: 0, created_at: '2026-11-02T03:00:00Z', content: 'late' }],
+      });
       const { data } = brief(text(await harness.callTool('sw_get_notifications', { view: 'brief' })));
       expect(data).toEqual(['late — 2026-11-01 — expense added']);
     } finally {

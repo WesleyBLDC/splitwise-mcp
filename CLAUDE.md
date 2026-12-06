@@ -8,6 +8,8 @@ MCP server for Splitwise. Wraps the Splitwise REST API (`https://secure.splitwis
 npm run build          # tsc + mcp-utils-bundle → dist/index.js + dist/bundle.js
 npm test               # tsc typecheck (src + tests) + vitest run
 npm run skills:check   # skills/*/SKILL.md fleet sections match their sources
+npm run lint           # Biome: format check + lint (biome.json)
+npm run format         # Biome: apply formatting and safe fixes
 npm run test:watch     # vitest watch
 npm run test:coverage  # tsc typecheck + vitest run --coverage (v8 reporter, no thresholds)
 ```
@@ -120,6 +122,10 @@ skills/splitwise-mcp/
 The fleet rules (server.json's 100-char description cap, the version-bearing files release-please bumps, never hand-bumping a version or creating a tag) live in [`chrischall/workflows` `docs/fleet-conventions.md`](https://github.com/chrischall/workflows/blob/main/docs/fleet-conventions.md); `tests/packaging.test.ts` checks them. Here the one extra version-bearing file is `src/index.ts` (`x-release-please-version`).
 
 <!-- pr-workflow:v3 -->
+## CI on this fork
+
+This fork (WesleyBLDC/splitwise-mcp) runs its own CI, `.github/workflows/ci.yml`: `npm ci`, lint, test, build and skills check on every PR and push to main, with actions pinned to commit SHAs. The upstream fleet workflows (release-please, npm publish, auto-merge, Claude review) are removed here: they need upstream's secrets and labels, and this fork never publishes.
+
 ## Pull requests & release notes
 
 Fleet policy — Conventional-Commit PR titles, labels, the auto-review /

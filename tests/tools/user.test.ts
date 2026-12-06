@@ -9,7 +9,9 @@ const mockRequest = vi.spyOn(client, 'request').mockResolvedValue(undefined as n
 let harness: Awaited<ReturnType<typeof createTestHarness>>;
 
 beforeEach(() => mockRequest.mockClear());
-afterAll(async () => { if (harness) await harness.close(); });
+afterAll(async () => {
+  if (harness) await harness.close();
+});
 
 describe('user tools', () => {
   it('setup', async () => {
@@ -49,7 +51,8 @@ describe('user tools', () => {
 
     it('sends all provided optional fields', async () => {
       mockRequest.mockResolvedValue({ user: {} });
-      await confirmedCall(harness, mockRequest, 'sw_update_user', { id: 99,
+      await confirmedCall(harness, mockRequest, 'sw_update_user', {
+        id: 99,
         first_name: 'Pat',
         last_name: 'Smith',
         locale: 'en',

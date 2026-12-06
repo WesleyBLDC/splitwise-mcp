@@ -9,7 +9,9 @@ const mockRequest = vi.spyOn(client, 'request').mockResolvedValue(undefined as n
 let harness: Awaited<ReturnType<typeof createTestHarness>>;
 
 beforeEach(() => mockRequest.mockClear());
-afterAll(async () => { if (harness) await harness.close(); });
+afterAll(async () => {
+  if (harness) await harness.close();
+});
 
 describe('group tools', () => {
   it('setup', async () => {
@@ -75,7 +77,8 @@ describe('group tools', () => {
 
     it('sends {group_id, first_name, last_name, email} when user_id is absent', async () => {
       mockRequest.mockResolvedValue({ success: true });
-      await confirmedCall(harness, mockRequest, 'sw_add_user_to_group', { group_id: 10,
+      await confirmedCall(harness, mockRequest, 'sw_add_user_to_group', {
+        group_id: 10,
         first_name: 'Sam',
         last_name: 'Doe',
         email: 'sam@example.com',

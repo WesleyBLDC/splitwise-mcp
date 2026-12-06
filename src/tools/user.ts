@@ -29,7 +29,8 @@ export function registerUserTools(server: McpServer, client: SplitwiseClient): v
     'sw_get_user',
     {
       description:
-        "Get another Splitwise user's profile by id. Same shape as sw_get_current_user: the compact default merges first_name/last_name into name, and view:'full' keeps them separate. " + UNTRUSTED_DESCRIPTION_SUFFIX,
+        "Get another Splitwise user's profile by id. Same shape as sw_get_current_user: the compact default merges first_name/last_name into name, and view:'full' keeps them separate. " +
+        UNTRUSTED_DESCRIPTION_SUFFIX,
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: moneyMeta('lookup'),
       inputSchema: z.object({
@@ -47,7 +48,8 @@ export function registerUserTools(server: McpServer, client: SplitwiseClient): v
     'sw_update_user',
     {
       description:
-        "Update the current user's profile fields: name, locale and default currency. id must be the current user's id. The login email and password are deliberately not settable here — account credentials are changed in the Splitwise app, not by an assistant. " + CONFIRM_FLOW_SENTENCE,
+        "Update the current user's profile fields: name, locale and default currency. id must be the current user's id. The login email and password are deliberately not settable here — account credentials are changed in the Splitwise app, not by an assistant. " +
+        CONFIRM_FLOW_SENTENCE,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
       _meta: moneyMeta('change'),
       // No `email` / `password`: changing the login email is an account

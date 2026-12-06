@@ -10,7 +10,9 @@ const mockRequest = vi.spyOn(client, 'request').mockResolvedValue(undefined as n
 let harness: Awaited<ReturnType<typeof createTestHarness>>;
 
 beforeEach(() => mockRequest.mockClear());
-afterAll(async () => { if (harness) await harness.close(); });
+afterAll(async () => {
+  if (harness) await harness.close();
+});
 
 describe('utility tools', () => {
   it('setup', async () => {
@@ -40,7 +42,10 @@ describe('sw_get_notifications', () => {
   it('passes updated_after and limit through to Splitwise', async () => {
     mockRequest.mockResolvedValue({ notifications: [] });
     await harness.callTool('sw_get_notifications', { updated_after: '2026-12-01T00:00:00Z', limit: 10 });
-    expect(mockRequest).toHaveBeenCalledWith('GET', '/get_notifications?updated_after=2026-12-01T00%3A00%3A00Z&limit=10');
+    expect(mockRequest).toHaveBeenCalledWith(
+      'GET',
+      '/get_notifications?updated_after=2026-12-01T00%3A00%3A00Z&limit=10',
+    );
   });
 });
 
@@ -48,7 +53,14 @@ describe('sw_get_categories', () => {
   it('calls GET /get_categories once and returns the compact catalog', async () => {
     clearCategoryCache();
     mockRequest.mockResolvedValue({
-      categories: [{ id: 1, name: 'Utilities', icon: 'https://x/icon.png', subcategories: [{ id: 5, name: 'Electricity', icon: 'https://x/e.png' }] }],
+      categories: [
+        {
+          id: 1,
+          name: 'Utilities',
+          icon: 'https://x/icon.png',
+          subcategories: [{ id: 5, name: 'Electricity', icon: 'https://x/e.png' }],
+        },
+      ],
     });
     const result = await harness.callTool('sw_get_categories');
     await harness.callTool('sw_get_categories');
@@ -79,7 +91,10 @@ describe('sw_get_comments', () => {
 describe('sw_create_comment', () => {
   it('calls POST /create_comment with expense_id and content', async () => {
     mockRequest.mockResolvedValue({ comment: {} });
-    const { result } = await confirmedCall(harness, mockRequest, 'sw_create_comment', { expense_id: 55, content: 'Nice expense!' });
+    const { result } = await confirmedCall(harness, mockRequest, 'sw_create_comment', {
+      expense_id: 55,
+      content: 'Nice expense!',
+    });
     expect(mockRequest).toHaveBeenCalledWith('POST', '/create_comment', {
       expense_id: 55,
       content: 'Nice expense!',

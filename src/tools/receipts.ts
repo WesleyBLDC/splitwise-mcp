@@ -59,11 +59,7 @@ async function extractPdfText(bytes: Uint8Array): Promise<string> {
 }
 
 /** An MCP embedded-resource block — how non-image bytes ride back in a result. */
-function resourceBlock(
-  uri: string,
-  mimeType: string,
-  base64: string,
-): CallToolResult['content'][number] {
+function resourceBlock(uri: string, mimeType: string, base64: string): CallToolResult['content'][number] {
   return { type: 'resource', resource: { uri, mimeType, blob: base64 } };
 }
 
@@ -76,7 +72,8 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
     'sw_get_receipt',
     {
       description:
-        "Download the receipt image or PDF attached to a Splitwise expense. The receipt URLs returned by sw_get_expense need the server's credentials — fetching them directly returns 401 — so use this tool instead. Set inline:true to get the bytes back in the result (images AND PDFs), or extract_text:true to get a PDF's text without the binary at all — both work when the caller can't see this server's filesystem. Without either, it writes the file (to $SPLITWISE_OUTPUT_DIR, else ~/Downloads/splitwise-mcp) and returns the path; with either, it writes only when output_dir or write:true asks for it. Extracted text: " + UNTRUSTED_DESCRIPTION_SUFFIX,
+        "Download the receipt image or PDF attached to a Splitwise expense. The receipt URLs returned by sw_get_expense need the server's credentials — fetching them directly returns 401 — so use this tool instead. Set inline:true to get the bytes back in the result (images AND PDFs), or extract_text:true to get a PDF's text without the binary at all — both work when the caller can't see this server's filesystem. Without either, it writes the file (to $SPLITWISE_OUTPUT_DIR, else ~/Downloads/splitwise-mcp) and returns the path; with either, it writes only when output_dir or write:true asks for it. Extracted text: " +
+        UNTRUSTED_DESCRIPTION_SUFFIX,
       // Not read-only: this writes a file into a caller-supplied directory, and
       // `readOnlyHint` is what a host reads when deciding to skip its approval
       // prompt. Not destructive either — `uniquePath` always picks a filename
@@ -203,8 +200,7 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
       // inline" with "asked, and it was refused for size"; suggesting it in the
       // second case contradicts the `inline_skipped` note in the same result.
       const textNote =
-        [textDiagnosis, inline === true ? undefined : textSuggestion].filter(Boolean).join(' ') ||
-        undefined;
+        [textDiagnosis, inline === true ? undefined : textSuggestion].filter(Boolean).join(' ') || undefined;
 
       // Nothing reached the caller: no file, no bytes, no text. Fail loudly and
       // name the way out rather than reporting a success with an empty result.
@@ -227,19 +223,16 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
 
         const routes: string[] = [];
         if (inline !== true) routes.push('inline:true for the bytes');
-        if (extract_text !== true && type.mime === PDF_MIME)
-          routes.push("extract_text:true for the PDF's text");
+        if (extract_text !== true && type.mime === PDF_MIME) routes.push("extract_text:true for the PDF's text");
         const advice =
           routes.length > 0
             ? `Re-run with ${routes.join(' or ')}.`
             : 'Point output_dir somewhere this server can write.';
 
         throw new Error(
-          [
-            `The receipt for expense ${id} ${reason}, and nothing was returned in its place.`,
-            ...blockers,
-            advice,
-          ].join(' '),
+          [`The receipt for expense ${id} ${reason}, and nothing was returned in its place.`, ...blockers, advice].join(
+            ' ',
+          ),
         );
       }
 
@@ -279,7 +272,9 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
       if (inlined) {
         // Built only here: a file-only or text-only call never pays for a
         // base64 copy of a receipt that can be 25 MiB. A view, not a copy.
-        const base64 = Buffer.from(asset.bytes.buffer, asset.bytes.byteOffset, asset.bytes.byteLength).toString('base64');
+        const base64 = Buffer.from(asset.bytes.buffer, asset.bytes.byteOffset, asset.bytes.byteLength).toString(
+          'base64',
+        );
         result.content.push(
           type.mime.startsWith('image/')
             ? imageResult(base64, type.mime).content[0]!

@@ -10,7 +10,9 @@ const mockRequest = vi.spyOn(client, 'request').mockResolvedValue(undefined as n
 let harness: Awaited<ReturnType<typeof createTestHarness>>;
 
 beforeEach(() => mockRequest.mockClear());
-afterAll(async () => { if (harness) await harness.close(); });
+afterAll(async () => {
+  if (harness) await harness.close();
+});
 
 describe('expense tools', () => {
   it('setup', async () => {
@@ -36,12 +38,12 @@ describe('flattenUsers', () => {
       { user_id: 20, paid_share: '0.00', owed_share: '25.00' },
     ]);
     expect(result).toEqual({
-      'users__0__user_id': 10,
-      'users__0__paid_share': '50.00',
-      'users__0__owed_share': '25.00',
-      'users__1__user_id': 20,
-      'users__1__paid_share': '0.00',
-      'users__1__owed_share': '25.00',
+      users__0__user_id: 10,
+      users__0__paid_share: '50.00',
+      users__0__owed_share: '25.00',
+      users__1__user_id: 20,
+      users__1__paid_share: '0.00',
+      users__1__owed_share: '25.00',
     });
   });
 });
@@ -61,18 +63,14 @@ describe('sw_list_expenses', () => {
 
   // Splitwise treats limit=0 as "return everything" — an unbounded result the
   // host refuses — so limit is 1..200 and offset a non-negative integer.
-  it.each([
-    { limit: 0 },
-    { limit: 201 },
-    { limit: 2.5 },
-    { limit: -1 },
-    { offset: -1 },
-    { offset: 1.5 },
-  ])('rejects out-of-range pagination %o without calling Splitwise', async (args) => {
-    const result = await harness.callTool('sw_list_expenses', args);
-    expect(result.isError).toBe(true);
-    expect(mockRequest).not.toHaveBeenCalled();
-  });
+  it.each([{ limit: 0 }, { limit: 201 }, { limit: 2.5 }, { limit: -1 }, { offset: -1 }, { offset: 1.5 }])(
+    'rejects out-of-range pagination %o without calling Splitwise',
+    async (args) => {
+      const result = await harness.callTool('sw_list_expenses', args);
+      expect(result.isError).toBe(true);
+      expect(mockRequest).not.toHaveBeenCalled();
+    },
+  );
 
   it('accepts the bounds limit:200, offset:0', async () => {
     mockRequest.mockResolvedValue({ expenses: [] });
@@ -92,7 +90,8 @@ describe('sw_get_expense', () => {
 describe('sw_create_expense', () => {
   it('sends equal-split body with split_equally:true', async () => {
     mockRequest.mockResolvedValue({ expenses: [{}] });
-    await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 1,
+    await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+      group_id: 1,
       description: 'Dinner',
       cost: '50.00',
       split_equally: true,
@@ -107,7 +106,8 @@ describe('sw_create_expense', () => {
 
   it('flattens users array for custom split', async () => {
     mockRequest.mockResolvedValue({ expenses: [{}] });
-    await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 1,
+    await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+      group_id: 1,
       description: 'Dinner',
       cost: '50.00',
       users: [
@@ -115,16 +115,23 @@ describe('sw_create_expense', () => {
         { user_id: 20, paid_share: '0.00', owed_share: '25.00' },
       ],
     });
-    expect(mockRequest).toHaveBeenCalledWith('POST', '/create_expense', expect.objectContaining({
-      'users__0__user_id': 10,
-      'users__1__user_id': 20,
-    }));
+    expect(mockRequest).toHaveBeenCalledWith(
+      'POST',
+      '/create_expense',
+      expect.objectContaining({
+        users__0__user_id: 10,
+        users__1__user_id: 20,
+      }),
+    );
   });
 
   it('throws if both split_equally and users are provided', async () => {
     // The guard runs before the confirmation gate, so it refuses on the first
     // call and still refuses when a confirmToken is supplied.
-    const args = { group_id: 1, description: 'Dinner', cost: '50.00',
+    const args = {
+      group_id: 1,
+      description: 'Dinner',
+      cost: '50.00',
       split_equally: true,
       users: [{ user_id: 10, paid_share: '50.00', owed_share: '50.00' }],
     };
@@ -138,7 +145,8 @@ describe('sw_create_expense', () => {
 
   it('includes optional fields when provided', async () => {
     mockRequest.mockResolvedValue({ expenses: [{}] });
-    await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 1,
+    await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+      group_id: 1,
       description: 'Dinner',
       cost: '50.00',
       split_equally: true,
@@ -147,18 +155,23 @@ describe('sw_create_expense', () => {
       category_id: 15,
       details: 'Team dinner',
     });
-    expect(mockRequest).toHaveBeenCalledWith('POST', '/create_expense', expect.objectContaining({
-      currency_code: 'EUR',
-      category_id: 15,
-      details: 'Team dinner',
-    }));
+    expect(mockRequest).toHaveBeenCalledWith(
+      'POST',
+      '/create_expense',
+      expect.objectContaining({
+        currency_code: 'EUR',
+        category_id: 15,
+        details: 'Team dinner',
+      }),
+    );
   });
 });
 
 describe('sw_update_expense', () => {
   it('calls POST /update_expense/{id} with provided fields only', async () => {
     mockRequest.mockResolvedValue({ expense: {} });
-    await confirmedCall(harness, mockRequest, 'sw_update_expense', { expense_id: 42,
+    await confirmedCall(harness, mockRequest, 'sw_update_expense', {
+      expense_id: 42,
       description: 'Updated dinner',
       cost: '60.00',
     });
@@ -171,7 +184,8 @@ describe('sw_update_expense', () => {
   it('throws if both split_equally and users provided in update', async () => {
     // The guard runs before the confirmation gate, so it refuses on the first
     // call and still refuses when a confirmToken is supplied.
-    const args = { expense_id: 42,
+    const args = {
+      expense_id: 42,
       split_equally: true,
       users: [{ user_id: 1, paid_share: '50.00', owed_share: '50.00' }],
     };
@@ -219,7 +233,12 @@ describe('confirm-gate', () => {
   });
 
   it('sw_create_expense without confirmToken returns a preview and makes NO network call', async () => {
-    const result = await harness.callTool('sw_create_expense', { group_id: 0, description: 'x', cost: '1.00', split_equally: true });
+    const result = await harness.callTool('sw_create_expense', {
+      group_id: 0,
+      description: 'x',
+      cost: '1.00',
+      split_equally: true,
+    });
     expect(mockRequest).not.toHaveBeenCalled();
     const body = JSON.parse(textOf(result));
     expect(body.status).toBe('confirmation-required');

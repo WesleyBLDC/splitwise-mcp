@@ -58,7 +58,10 @@ export async function inferCategory(
 ): Promise<InferredCategory | undefined> {
   let recent: unknown[];
   try {
-    const data = await client.request<unknown>('GET', `/get_expenses${buildQueryString({ group_id: groupId, limit: 200 })}`);
+    const data = await client.request<unknown>(
+      'GET',
+      `/get_expenses${buildQueryString({ group_id: groupId, limit: 200 })}`,
+    );
     recent = asArray(asRecord(data)?.expenses);
   } catch {
     return undefined;
@@ -120,7 +123,13 @@ export async function findDuplicates(
   const cost = Number(input.cost);
   return candidates
     .map(asRecord)
-    .filter((e): e is JsonRecord => !!e && Number(e.cost) === cost && typeof e.description === 'string' && similarDescriptions(e.description, input.description))
+    .filter(
+      (e): e is JsonRecord =>
+        !!e &&
+        Number(e.cost) === cost &&
+        typeof e.description === 'string' &&
+        similarDescriptions(e.description, input.description),
+    )
     .map((e) => ({ id: e.id, date: e.date, description: e.description, cost: e.cost, deleted: Boolean(e.deleted_at) }));
 }
 
@@ -136,11 +145,15 @@ export async function resolveEqualSplit(
   input: { group_id: number; cost: string; paid_by: number | string; split_among?: Array<number | string> },
 ): Promise<UserShare[]> {
   const needMembers =
-    input.split_among === undefined || typeof input.paid_by === 'string' || input.split_among.some((m) => typeof m === 'string');
+    input.split_among === undefined ||
+    typeof input.paid_by === 'string' ||
+    input.split_among.some((m) => typeof m === 'string');
   let members: Member[] | undefined;
   if (needMembers) {
     if (!(input.group_id > 0)) {
-      throw new Error('split:"equal" outside a group needs paid_by and split_among as user ids (there are no group members to resolve names against)');
+      throw new Error(
+        'split:"equal" outside a group needs paid_by and split_among as user ids (there are no group members to resolve names against)',
+      );
     }
     const data = await client.request<unknown>('GET', `/get_group/${input.group_id}`);
     members = asArray(asRecord(asRecord(data)?.group)?.members)

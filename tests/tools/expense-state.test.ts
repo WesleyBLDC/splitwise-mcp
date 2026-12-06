@@ -15,7 +15,15 @@ const mockMultipart = vi.spyOn(client, 'requestMultipart');
 
 const SAM = { id: 2, first_name: 'Sam', last_name: 'Doe' };
 const PAT = { id: 1, first_name: 'Pat', last_name: 'Doe' };
-const live = (id: number) => ({ id, description: 'Example tuition', cost: '100.00', deleted_at: null, deleted_by: null, updated_at: '2026-10-01T00:00:00Z', updated_by: PAT });
+const live = (id: number) => ({
+  id,
+  description: 'Example tuition',
+  cost: '100.00',
+  deleted_at: null,
+  deleted_by: null,
+  updated_at: '2026-10-01T00:00:00Z',
+  updated_by: PAT,
+});
 const deleted = (id: number) => ({ ...live(id), deleted_at: '2026-10-02T09:15:00Z', deleted_by: SAM });
 
 /** Route GETs of /get_expense/{id} to `expense`, and every write to `writeResult`. */
@@ -53,8 +61,11 @@ describe('expense state', () => {
   describe('sw_undelete_expense verifies the restore', () => {
     it('re-reads the expense and returns its post-state', async () => {
       let restored = false;
-      mockRequest.mockImplementation(async (method: string, path: string) => {
-        if (method === 'POST') { restored = true; return { success: true } as never; }
+      mockRequest.mockImplementation(async (method: string, _path: string) => {
+        if (method === 'POST') {
+          restored = true;
+          return { success: true } as never;
+        }
         return { expense: restored ? live(42) : deleted(42) } as never;
       });
       const { result } = await confirmedCall(harness, mockRequest, 'sw_undelete_expense', { id: 42 });
@@ -81,7 +92,16 @@ describe('expense state', () => {
     it.each([
       ['sw_update_expense', { expense_id: 42, cost: '5.00' }],
       ['sw_create_comment', { expense_id: 42, content: 'why?' }],
-      ['sw_attach_receipt', { expense_id: 42, receipt: { base64: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]).toString('base64'), filename: 'r.png' } }],
+      [
+        'sw_attach_receipt',
+        {
+          expense_id: 42,
+          receipt: {
+            base64: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]).toString('base64'),
+            filename: 'r.png',
+          },
+        },
+      ],
     ])('%s says who deleted it and how to restore it', async (tool, args) => {
       route(deleted(42));
       const result = await harness.callTool(tool, args);
@@ -94,7 +114,10 @@ describe('expense state', () => {
 
     it('lets a write on a live expense through', async () => {
       route(live(42), { comment: { id: 9 } });
-      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_comment', { expense_id: 42, content: 'ok' });
+      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_comment', {
+        expense_id: 42,
+        content: 'ok',
+      });
       expect(result.isError).toBeFalsy();
       expect(mockRequest).toHaveBeenCalledWith('POST', '/create_comment', { expense_id: 42, content: 'ok' });
     });
@@ -106,7 +129,10 @@ describe('expense state', () => {
         deletedNow = true;
         throw new ApiError(403, 'Splitwise API error: 403 Forbidden — You do not have permission');
       });
-      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_comment', { expense_id: 42, content: 'hi' });
+      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_comment', {
+        expense_id: 42,
+        content: 'hi',
+      });
       expect(result.isError).toBe(true);
       expect(text(result)).toMatch(/expense 42 is deleted \(by Sam Doe/);
     });
@@ -116,7 +142,10 @@ describe('expense state', () => {
         if (method === 'GET') return { expense: live(42) } as never;
         throw new ApiError(403, 'Splitwise API error: 403 Forbidden — You do not have permission');
       });
-      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_comment', { expense_id: 42, content: 'hi' });
+      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_comment', {
+        expense_id: 42,
+        content: 'hi',
+      });
       expect(result.isError).toBe(true);
       expect(text(result)).toContain('do not have permission');
     });
@@ -125,13 +154,23 @@ describe('expense state', () => {
   describe('create and update return the post-state', () => {
     it('sw_update_expense lifts deleted_at / updated_by out of the response', async () => {
       route(live(42), { expenses: [{ ...live(42), cost: '5.00', updated_by: SAM }] });
-      const { result } = await confirmedCall(harness, mockRequest, 'sw_update_expense', { expense_id: 42, cost: '5.00' });
-      expect(parseToolResult(result)).toMatchObject({ post_state: { id: 42, deleted_at: null, updated_by: 'Sam Doe' } });
+      const { result } = await confirmedCall(harness, mockRequest, 'sw_update_expense', {
+        expense_id: 42,
+        cost: '5.00',
+      });
+      expect(parseToolResult(result)).toMatchObject({
+        post_state: { id: 42, deleted_at: null, updated_by: 'Sam Doe' },
+      });
     });
 
     it('sw_create_expense does the same for the new expense', async () => {
       route(undefined, { expenses: [{ ...live(77), created_by: PAT }] });
-      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 0, description: 'x', cost: '1.00', split_equally: true });
+      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+        group_id: 0,
+        description: 'x',
+        cost: '1.00',
+        split_equally: true,
+      });
       expect(parseToolResult(result)).toMatchObject({ post_state: { id: 77, deleted_at: null } });
     });
   });

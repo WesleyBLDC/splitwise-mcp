@@ -11,8 +11,7 @@ export function registerGroupTools(server: McpServer, client: SplitwiseClient): 
   server.registerTool(
     'sw_list_groups',
     {
-      description:
-        `List all Splitwise groups the current user belongs to. Returns id, name, and members for each group. Use this to resolve a group name to its id. ${UNTRUSTED_DESCRIPTION_SUFFIX}`,
+      description: `List all Splitwise groups the current user belongs to. Returns id, name, and members for each group. Use this to resolve a group name to its id. ${UNTRUSTED_DESCRIPTION_SUFFIX}`,
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: moneyMeta('lookup', { aliases: ['splitwise groups', 'shared groups', 'house', 'trip'] }),
       inputSchema: z.object({
@@ -54,14 +53,8 @@ export function registerGroupTools(server: McpServer, client: SplitwiseClient): 
       _meta: moneyMeta('change'),
       inputSchema: z.object({
         name: z.string().describe('Group name'),
-        group_type: z
-          .enum(['apartment', 'house', 'trip', 'other'])
-          .describe('Type of group')
-          .optional(),
-        simplify_by_default: z
-          .boolean()
-          .describe('Whether to simplify debts by default')
-          .optional(),
+        group_type: z.enum(['apartment', 'house', 'trip', 'other']).describe('Type of group').optional(),
+        simplify_by_default: z.boolean().describe('Whether to simplify debts by default').optional(),
         confirmToken: confirmTokenParam,
       }),
     },
@@ -88,8 +81,7 @@ export function registerGroupTools(server: McpServer, client: SplitwiseClient): 
   server.registerTool(
     'sw_add_user_to_group',
     {
-      description:
-        `Add a user to a Splitwise group. Provide user_id (preferred, use sw_list_friends to resolve a name) or first_name + last_name + email to invite by email. ${CONFIRM_FLOW_SENTENCE}`,
+      description: `Add a user to a Splitwise group. Provide user_id (preferred, use sw_list_friends to resolve a name) or first_name + last_name + email to invite by email. ${CONFIRM_FLOW_SENTENCE}`,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
       _meta: moneyMeta('change'),
       inputSchema: z.object({
@@ -108,9 +100,7 @@ export function registerGroupTools(server: McpServer, client: SplitwiseClient): 
         body = { group_id, user_id };
       } else {
         if (!first_name || !last_name || !email) {
-          throw new Error(
-            'first_name, last_name, and email are required when user_id is not provided',
-          );
+          throw new Error('first_name, last_name, and email are required when user_id is not provided');
         }
         body = { group_id, first_name, last_name, email };
       }
@@ -134,8 +124,7 @@ export function registerGroupTools(server: McpServer, client: SplitwiseClient): 
   server.registerTool(
     'sw_remove_user_from_group',
     {
-      description:
-        `Remove a user from a Splitwise group. ${CONFIRM_FLOW_SENTENCE}`,
+      description: `Remove a user from a Splitwise group. ${CONFIRM_FLOW_SENTENCE}`,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
       _meta: moneyMeta('change'),
       inputSchema: z.object({
@@ -166,8 +155,7 @@ export function registerGroupTools(server: McpServer, client: SplitwiseClient): 
   server.registerTool(
     'sw_delete_group',
     {
-      description:
-        `Soft-delete a Splitwise group. ${CONFIRM_FLOW_SENTENCE}`,
+      description: `Soft-delete a Splitwise group. ${CONFIRM_FLOW_SENTENCE}`,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
       _meta: moneyMeta('change'),
       inputSchema: z.object({
@@ -196,8 +184,7 @@ export function registerGroupTools(server: McpServer, client: SplitwiseClient): 
   server.registerTool(
     'sw_undelete_group',
     {
-      description:
-        `Restore a soft-deleted Splitwise group. This puts its charges back on every participant's balance and notifies them, so it is gated like the other writes. ${CONFIRM_FLOW_SENTENCE}`,
+      description: `Restore a soft-deleted Splitwise group. This puts its charges back on every participant's balance and notifies them, so it is gated like the other writes. ${CONFIRM_FLOW_SENTENCE}`,
       // Destructive despite the delete tool being its record-level inverse:
       // the restore notifies every participant, and no later call un-sends that.
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },

@@ -1,27 +1,27 @@
 name: CI
 
-# Thin stub — the gate and steps live in chrischall/workflows.
-# Status-mode gate: un-armed PRs are blocked by a yellow `ci-gated: pending`
-# commit status (the `ci / ci` job is skipped, not a red or misleadingly green
-# job); the repo ruleset must require the `ci-gated` status context
-# (scripts/update-ruleset.sh flips it from `ci / ci`).
-# The permissions block is load-bearing: the reusable workflow posts the
-# `ci-gated` status with this token, and (a) callers pass read-only by default,
-# (b) dependabot-triggered runs are read-only unless permissions are explicit.
+# The fork's own CI: the same gate run locally before every merge.
+# Actions are pinned to commit SHAs so a moved tag cannot change what runs.
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
-  statuses: write
 
 jobs:
   ci:
-    uses: chrischall/workflows/.github/workflows/reusable-mcp-ci.yml@main
-    with:
-      node-version: "26"
-      build-command: npm run build
-      test-command: npm test
-      gate-mode: status
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run skills:check

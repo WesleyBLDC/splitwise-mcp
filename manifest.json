@@ -17,21 +17,13 @@
   "homepage": "https://github.com/chrischall/splitwise-mcp",
   "support": "https://github.com/chrischall/splitwise-mcp/issues",
   "license": "MIT",
-  "keywords": [
-    "splitwise",
-    "expenses",
-    "finance",
-    "groups",
-    "friends"
-  ],
+  "keywords": ["splitwise", "expenses", "finance", "groups", "friends"],
   "server": {
     "type": "node",
     "entry_point": "dist/bundle.js",
     "mcp_config": {
       "command": "node",
-      "args": [
-        "${__dirname}/dist/bundle.js"
-      ],
+      "args": ["${__dirname}/dist/bundle.js"],
       "env": {
         "SPLITWISE_API_KEY": "${user_config.splitwise_api_key}",
         "SPLITWISE_OUTPUT_DIR": "${user_config.splitwise_output_dir}",
@@ -187,10 +179,7 @@
     }
   ],
   "compatibility": {
-    "platforms": [
-      "darwin",
-      "win32"
-    ],
+    "platforms": ["darwin", "win32"],
     "runtimes": {
       "node": ">=22.0.0"
     }

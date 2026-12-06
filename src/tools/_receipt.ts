@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import { createHash } from 'node:crypto';
 import { ApiError, readEnvVar } from '@chrischall/mcp-utils';
 import type { SplitwiseClient } from '../client.js';
 import { blobStoreFromEnv } from '@chrischall/mcp-utils/export';
@@ -28,7 +28,9 @@ export const receiptSchema = z
     base64: z
       .string()
       .min(1)
-      .describe('The file bytes, base64-encoded (a data: URL prefix is accepted and stripped). Costs context for every byte — on the hosted server prefer upload_id.')
+      .describe(
+        'The file bytes, base64-encoded (a data: URL prefix is accepted and stripped). Costs context for every byte — on the hosted server prefer upload_id.',
+      )
       .optional(),
     path: z
       .string()
@@ -40,7 +42,9 @@ export const receiptSchema = z
     upload_id: z
       .string()
       .min(1)
-      .describe('The upload_id from sw_get_upload_url, after the file was PUT to its upload_url. The way to send a full-size file to the hosted server without base64. Single use: the upload is deleted once Splitwise has the receipt (the reply says upload_deleted); a failed or declined write keeps it, so the same upload_id can be retried.')
+      .describe(
+        'The upload_id from sw_get_upload_url, after the file was PUT to its upload_url. The way to send a full-size file to the hosted server without base64. Single use: the upload is deleted once Splitwise has the receipt (the reply says upload_deleted); a failed or declined write keeps it, so the same upload_id can be retried.',
+      )
       .optional(),
     filename: z.string().min(1).max(200).describe('Name to store the file under, e.g. "receipt.pdf".'),
     mime_type: z
@@ -115,6 +119,7 @@ async function readAtMost(handle: import('fs/promises').FileHandle, max: number)
 /** Keep the stored name to a plain basename: no directories, no control characters. */
 function cleanFilename(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? '';
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point.
   return base.replace(/[\u0000-\u001f\u007f"]/g, '').trim();
 }
 
@@ -133,9 +138,9 @@ async function readSandboxed(requested: string): Promise<Uint8Array<ArrayBuffer>
       'receipt.path is disabled: SPLITWISE_INPUT_DIR is not set on this server (and a hosted server cannot see your files). Pass the file as receipt.base64 instead.',
     );
   }
-  const { open, realpath, stat } = await import('fs/promises');
-  const { constants } = await import('fs');
-  const { isAbsolute, relative, resolve, sep } = await import('path');
+  const { open, realpath, stat } = await import('node:fs/promises');
+  const { constants } = await import('node:fs');
+  const { isAbsolute, relative, resolve, sep } = await import('node:path');
 
   let root: string;
   try {
@@ -147,7 +152,9 @@ async function readSandboxed(requested: string): Promise<Uint8Array<ArrayBuffer>
   try {
     target = await realpath(resolve(root, requested));
   } catch (err) {
-    throw new Error(`Cannot read receipt file ${requested}: ${(err as NodeJS.ErrnoException).code ?? (err as Error).message}`);
+    throw new Error(
+      `Cannot read receipt file ${requested}: ${(err as NodeJS.ErrnoException).code ?? (err as Error).message}`,
+    );
   }
   const rel = relative(root, target);
   if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
@@ -179,12 +186,16 @@ async function readSandboxed(requested: string): Promise<Uint8Array<ArrayBuffer>
  * what `sw_get_upload_url` mints. Anything else in this registration's space
  * is not the caller's to read through a receipt.
  */
-export const UPLOAD_ID_PATTERN = /^up\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/;
+export const UPLOAD_ID_PATTERN =
+  /^up\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/;
 
 /** A filename made safe for a blob key segment: no separators, no dot-dot, no surprises. */
 export function safeKeyName(filename: string): string {
   const base = filename.split(/[\\/]/).pop() ?? '';
-  const cleaned = base.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+/, '').slice(0, 100);
+  const cleaned = base
+    .replace(/[^A-Za-z0-9._-]+/g, '_')
+    .replace(/^[._]+/, '')
+    .slice(0, 100);
   return cleaned || 'receipt';
 }
 

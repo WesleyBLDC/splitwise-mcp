@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import { createHash } from 'node:crypto';
 import { asRecord, buildQueryString, mapWithConcurrency, type JsonRecord } from '@chrischall/mcp-utils';
 import type { SplitwiseClient } from '../client.js';
 import { compactExpense, nameOf, rowExpense } from '../project.js';
@@ -81,7 +81,10 @@ export function matches(raw: unknown, f: LocalFilters): boolean {
  * another instead of silently skipping rows of it.
  */
 function queryHash(q: UpstreamQuery, f: LocalFilters): string {
-  return createHash('sha256').update(JSON.stringify([q, f])).digest('base64url').slice(0, 16);
+  return createHash('sha256')
+    .update(JSON.stringify([q, f]))
+    .digest('base64url')
+    .slice(0, 16);
 }
 
 export function encodeCursor(offset: number, q: UpstreamQuery, f: LocalFilters): string {
@@ -99,7 +102,9 @@ export function decodeCursor(cursor: string, q: UpstreamQuery, f: LocalFilters):
     throw new Error('cursor is not one this tool issued');
   }
   if (parsed.q !== queryHash(q, f)) {
-    throw new Error('cursor belongs to a different query — pass the same filters it was issued with, or drop it to start over');
+    throw new Error(
+      'cursor belongs to a different query — pass the same filters it was issued with, or drop it to start over',
+    );
   }
   return parsed.o;
 }
@@ -170,13 +175,23 @@ const COMMENT_FETCH_CONCURRENCY = 5;
  * usually written there. Only rows that HAVE comments are fetched, and only the
  * first {@link MAX_COMMENT_ROWS} of them, one request each, a few at a time.
  */
-export async function attachComments(client: SplitwiseClient, raws: unknown[], rows: JsonRecord[]): Promise<{ truncated: boolean }> {
+export async function attachComments(
+  client: SplitwiseClient,
+  raws: unknown[],
+  rows: JsonRecord[],
+): Promise<{ truncated: boolean }> {
   const withComments = raws
     .map((raw, index) => ({ expense: asRecord(raw), index }))
-    .filter((t): t is { expense: JsonRecord; index: number } => t.expense !== undefined && Number(t.expense.comments_count) > 0);
+    .filter(
+      (t): t is { expense: JsonRecord; index: number } =>
+        t.expense !== undefined && Number(t.expense.comments_count) > 0,
+    );
   const targets = withComments.slice(0, MAX_COMMENT_ROWS);
   await mapWithConcurrency(targets, COMMENT_FETCH_CONCURRENCY, async ({ expense, index }) => {
-    const data = await client.request<unknown>('GET', `/get_comments${buildQueryString({ expense_id: expense.id as number })}`);
+    const data = await client.request<unknown>(
+      'GET',
+      `/get_comments${buildQueryString({ expense_id: expense.id as number })}`,
+    );
     const comments = asRecord(data)?.comments;
     rows[index]!.comments = Array.isArray(comments) ? comments.map(compactComment) : [];
   });
@@ -191,4 +206,3 @@ export function projectForList(view: ListView, raw: unknown): JsonRecord {
   if (view === 'compact') return compactExpense(raw);
   return (asRecord(raw) ?? {}) as JsonRecord;
 }
-
