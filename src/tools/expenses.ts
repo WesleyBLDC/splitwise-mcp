@@ -10,7 +10,7 @@ import {
   viewParam,
 } from '@chrischall/mcp-utils';
 import type { SplitwiseClient } from '../client.js';
-import { UNTRUSTED_DESCRIPTION_SUFFIX, swUntrustedResult } from './_untrusted.js';
+import { UNTRUSTED_DESCRIPTION_SUFFIX, swUntrustedEnvelope, swUntrustedResult } from './_untrusted.js';
 import {
   buildReceiptForm,
   loadReceipt,
@@ -389,14 +389,15 @@ export function registerExpenseTools(server: McpServer, client: SplitwiseClient)
           ...SINGLE_ACCOUNT,
           target: args.group_id,
           request: { method: 'POST', path: '/create_expense', body: previewBody(body, receipt) },
-          preview: extra,
+          // possible_duplicates carry descriptions other group members wrote.
+          preview: duplicates.length > 0 ? swUntrustedEnvelope(extra) : extra,
         },
         state: { body, receipt },
       };
     },
     execute: async ({ body, receipt }) =>
       withPostState(await sendExpenseWrite(client, '/create_expense', body, receipt)),
-    render: minifiedResult,
+    render: swUntrustedResult,
     produces: { expense_id: (result) => createdExpenseId(result) },
   }));
 
@@ -444,7 +445,7 @@ export function registerExpenseTools(server: McpServer, client: SplitwiseClient)
           sendExpenseWrite(client, `/update_expense/${expense_id}`, body, receipt, expense_id),
         ),
       ),
-    render: minifiedResult,
+    render: swUntrustedResult,
   }));
 
   registerWrite(server, defineWrite({
@@ -478,7 +479,7 @@ export function registerExpenseTools(server: McpServer, client: SplitwiseClient)
           sendExpenseWrite(client, `/update_expense/${expense_id}`, {}, receipt, expense_id),
         ),
       ),
-    render: minifiedResult,
+    render: swUntrustedResult,
   }));
 
   registerWrite(server, defineWrite({

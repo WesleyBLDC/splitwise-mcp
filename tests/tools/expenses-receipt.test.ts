@@ -141,8 +141,11 @@ describe('receipt on sw_create_expense', () => {
         users__1__owed_share: '5.00',
       },
     ]);
-    // ...and the result is Splitwise's response (no receipt_attached), with the post-state lifted out.
+    // ...and the result is Splitwise's response (no receipt_attached), with the post-state lifted out,
+    // inside the untrusted-data envelope (the expense carries other members' text).
     expect(parseToolResult(result)).toEqual({
+      untrusted_content: true,
+      note: expect.stringContaining('written by other Splitwise users'),
       post_state: { id: 3, deleted_at: null, deleted_by: null, updated_at: null, updated_by: null },
       expenses: [{ id: 3 }],
     });

@@ -91,6 +91,7 @@ describe('tool registry', () => {
     sw_undelete_expense: true,
     sw_attach_receipt: true,
     sw_get_receipt: false,
+    sw_get_upload_url: false,
     sw_create_comment: true,
     sw_delete_comment: true,
     sw_confirm: true,

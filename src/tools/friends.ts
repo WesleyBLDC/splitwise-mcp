@@ -6,13 +6,14 @@ import type { SplitwiseClient } from '../client.js';
 import { CONFIRM_FLOW_SENTENCE, confirmTokenParam, confirmWrite } from './_confirm.js';
 import { moneyMeta } from './hints.js';
 import { friendsBrief } from './_brief.js';
+import { UNTRUSTED_DESCRIPTION_SUFFIX, swUntrustedResult } from './_untrusted.js';
 
 export function registerFriendTools(server: McpServer, client: SplitwiseClient): void {
   server.registerTool(
     'sw_list_friends',
     {
       description:
-        "List all Splitwise friends. Use this to resolve a friend's name to a user_id before adding them to a group or building a custom expense split. The compact default returns id, name (first_name + last_name joined), email, registration_status and any non-empty balance per friend; pass view:'full' for Splitwise's raw records, which keep first_name and last_name separate.",
+        "List all Splitwise friends. Use this to resolve a friend's name to a user_id before adding them to a group or building a custom expense split. The compact default returns id, name (first_name + last_name joined), email, registration_status and any non-empty balance per friend; pass view:'full' for Splitwise's raw records, which keep first_name and last_name separate. " + UNTRUSTED_DESCRIPTION_SUFFIX,
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: moneyMeta('whats-due', {
         canonical: true,
@@ -28,7 +29,7 @@ export function registerFriendTools(server: McpServer, client: SplitwiseClient):
     async ({ view }) => {
       const data = await client.request('GET', '/get_friends');
       if (view === 'brief') return friendsBrief(data);
-      return minifiedResult(viewFriends(resolveView(view, SW_VIEWS), data));
+      return swUntrustedResult(viewFriends(resolveView(view, SW_VIEWS), data));
     },
   );
 
@@ -62,7 +63,7 @@ export function registerFriendTools(server: McpServer, client: SplitwiseClient):
       });
       if (gate) return gate;
       const data = await client.request('POST', '/create_friend', body);
-      return minifiedResult(data);
+      return swUntrustedResult(data);
     },
   );
 
