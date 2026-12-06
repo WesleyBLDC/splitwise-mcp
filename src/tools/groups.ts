@@ -5,13 +5,14 @@ import { minifiedResult, pruneUndefined, resolveView, viewParam } from '@chrisch
 import type { SplitwiseClient } from '../client.js';
 import { CONFIRM_FLOW_SENTENCE, confirmTokenParam, confirmWrite } from './_confirm.js';
 import { moneyMeta } from './hints.js';
+import { UNTRUSTED_DESCRIPTION_SUFFIX, swUntrustedResult } from './_untrusted.js';
 
 export function registerGroupTools(server: McpServer, client: SplitwiseClient): void {
   server.registerTool(
     'sw_list_groups',
     {
       description:
-        'List all Splitwise groups the current user belongs to. Returns id, name, and members for each group. Use this to resolve a group name to its id.',
+        `List all Splitwise groups the current user belongs to. Returns id, name, and members for each group. Use this to resolve a group name to its id. ${UNTRUSTED_DESCRIPTION_SUFFIX}`,
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: moneyMeta('lookup', { aliases: ['splitwise groups', 'shared groups', 'house', 'trip'] }),
       inputSchema: z.object({
@@ -22,14 +23,14 @@ export function registerGroupTools(server: McpServer, client: SplitwiseClient): 
     },
     async ({ view }) => {
       const data = await client.request('GET', '/get_groups');
-      return minifiedResult(viewGroups(resolveView(view, SW_VIEWS), data));
+      return swUntrustedResult(viewGroups(resolveView(view, SW_VIEWS), data));
     },
   );
 
   server.registerTool(
     'sw_get_group',
     {
-      description: 'Get details of a single Splitwise group including all members and balances.',
+      description: `Get details of a single Splitwise group including all members and balances. ${UNTRUSTED_DESCRIPTION_SUFFIX}`,
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: moneyMeta('lookup', { aliases: ['group balance', 'who owes whom'] }),
       inputSchema: z.object({
@@ -41,7 +42,7 @@ export function registerGroupTools(server: McpServer, client: SplitwiseClient): 
     },
     async ({ id, view }) => {
       const data = await client.request('GET', `/get_group/${id}`);
-      return minifiedResult(viewGroup(resolveView(view, SW_VIEWS), data));
+      return swUntrustedResult(viewGroup(resolveView(view, SW_VIEWS), data));
     },
   );
 
@@ -80,7 +81,7 @@ export function registerGroupTools(server: McpServer, client: SplitwiseClient): 
       });
       if (gate) return gate;
       const data = await client.request('POST', '/create_group', body);
-      return minifiedResult(data);
+      return swUntrustedResult(data);
     },
   );
 
@@ -126,7 +127,7 @@ export function registerGroupTools(server: McpServer, client: SplitwiseClient): 
       });
       if (gate) return gate;
       const data = await client.request('POST', '/add_user_to_group', body);
-      return minifiedResult(data);
+      return swUntrustedResult(data);
     },
   );
 

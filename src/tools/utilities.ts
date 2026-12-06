@@ -113,7 +113,7 @@ export function registerUtilityTools(server: McpServer, client: SplitwiseClient)
     },
     execute: ({ expense_id, content }) =>
       explainForbidden(client, expense_id, () => client.request('POST', '/create_comment', { expense_id, content })),
-    render: minifiedResult,
+    render: swUntrustedResult,
   }));
 
   registerWrite(server, defineWrite({

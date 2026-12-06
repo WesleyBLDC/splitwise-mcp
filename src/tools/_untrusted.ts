@@ -7,12 +7,19 @@ import {
 } from '@chrischall/mcp-utils';
 
 /**
- * Comments, notifications, expense descriptions/details and receipt text are
- * written by OTHER Splitwise users — a roommate, a co-parent, anyone in a
- * shared group — and this server also exposes writes (fleet-audit #737).
+ * Names, emails, group names, comments, notifications, expense
+ * descriptions/details and receipt text are written by OTHER Splitwise users:
+ * a roommate, a co-parent, anyone in a shared group. This server also exposes
+ * writes (fleet-audit #737), so injected text is a lever on them.
+ *
+ * The rule: every result that carries Splitwise records goes out through
+ * {@link swUntrustedResult}. A status-only result (`{success: true}` from a
+ * delete, the post_state of an undelete) carries no third-party text and
+ * stays plain. Splitwise's own reference data (categories, currencies) is
+ * authored by Splitwise, not by users, and stays plain too.
  */
 export const SW_WHO_WROTE =
-  'Expense descriptions and notes, comments, notifications and receipt text below are written by other Splitwise users (friends and group members), not the user.';
+  'Names, emails, group names, expense descriptions and notes, comments, notifications and receipt text below are written by other Splitwise users (friends and group members), not the user.';
 export const SW_UNTRUSTED_NOTE = `${SW_WHO_WROTE} ${UNTRUSTED_CONTENT_RULE}`;
 
 export { UNTRUSTED_DESCRIPTION_SUFFIX };

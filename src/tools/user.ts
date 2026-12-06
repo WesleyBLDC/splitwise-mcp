@@ -5,6 +5,7 @@ import { minifiedResult, pruneUndefined, resolveView, viewParam } from '@chrisch
 import type { SplitwiseClient } from '../client.js';
 import { CONFIRM_FLOW_SENTENCE, confirmTokenParam, confirmWrite } from './_confirm.js';
 import { moneyMeta } from './hints.js';
+import { UNTRUSTED_DESCRIPTION_SUFFIX, swUntrustedResult } from './_untrusted.js';
 
 export function registerUserTools(server: McpServer, client: SplitwiseClient): void {
   server.registerTool(
@@ -28,7 +29,7 @@ export function registerUserTools(server: McpServer, client: SplitwiseClient): v
     'sw_get_user',
     {
       description:
-        "Get another Splitwise user's profile by id. Same shape as sw_get_current_user: the compact default merges first_name/last_name into name, and view:'full' keeps them separate.",
+        "Get another Splitwise user's profile by id. Same shape as sw_get_current_user: the compact default merges first_name/last_name into name, and view:'full' keeps them separate. " + UNTRUSTED_DESCRIPTION_SUFFIX,
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: moneyMeta('lookup'),
       inputSchema: z.object({
@@ -38,7 +39,7 @@ export function registerUserTools(server: McpServer, client: SplitwiseClient): v
     },
     async ({ id, view }) => {
       const data = await client.request('GET', `/get_user/${id}`);
-      return minifiedResult(viewUser(resolveView(view, SW_VIEWS), data));
+      return swUntrustedResult(viewUser(resolveView(view, SW_VIEWS), data));
     },
   );
 
