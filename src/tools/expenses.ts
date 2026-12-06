@@ -33,7 +33,8 @@ import {
   type LocalFilters,
   type UpstreamQuery,
 } from './_list.js';
-import { findDuplicates, inferCategory, resolveCategory, resolveEqualSplit } from './_create.js';
+import { chooseCategory, findDuplicates, resolveEqualSplit, type PossibleDuplicate } from './_create.js';
+import { allInOrder } from './_parallel.js';
 import { assertNotDeleted, explainForbidden, verifyRestored, withPostState } from './_expense-state.js';
 
 import type { UserShare } from './_split.js';
@@ -353,29 +354,22 @@ export function registerExpenseTools(server: McpServer, client: SplitwiseClient)
       }
 
       const body = buildExpenseBody(args as Record<string, unknown>);
-      if (args.split === 'equal') {
-        Object.assign(body, flattenUsers(await resolveEqualSplit(client, {
-          group_id: args.group_id,
-          cost: args.cost,
-          paid_by: args.paid_by!,
-          split_among: args.split_among,
-        })));
-      }
-      const extra: Record<string, unknown> = {};
-      if (args.category !== undefined) {
-        body.category_id = (await resolveCategory(client, args.category)).id;
-      } else if (args.category_id === undefined && args.group_id > 0) {
-        const inferred = await inferCategory(client, args.group_id, args.description);
-        if (inferred) {
-          body.category_id = inferred.id;
-          extra.inferred_category = inferred;
-        }
-      }
-      const receipt = args.receipt ? await loadReceipt(args.receipt, client) : undefined;
-      const duplicates =
+      // The pre-flight reads are independent of each other: run them together.
+      // allInOrder keeps the error precedence fixed (split, category, receipt).
+      const [split, category, receipt, duplicates] = await allInOrder([
+        args.split === 'equal'
+          ? resolveEqualSplit(client, { group_id: args.group_id, cost: args.cost, paid_by: args.paid_by!, split_among: args.split_among })
+          : undefined,
+        chooseCategory(client, args),
+        args.receipt ? loadReceipt(args.receipt, client) : undefined,
         args.group_id > 0
-          ? await findDuplicates(client, { group_id: args.group_id, cost: args.cost, description: args.description, date: args.date })
-          : [];
+          ? findDuplicates(client, { group_id: args.group_id, cost: args.cost, description: args.description, date: args.date })
+          : ([] as PossibleDuplicate[]),
+      ]);
+      if (split) Object.assign(body, flattenUsers(split));
+      if (category.category_id !== undefined) body.category_id = category.category_id;
+      const extra: Record<string, unknown> = {};
+      if (category.inferred) extra.inferred_category = category.inferred;
       if (duplicates.length > 0) extra.possible_duplicates = duplicates;
 
       return {
@@ -426,8 +420,10 @@ export function registerExpenseTools(server: McpServer, client: SplitwiseClient)
     plan: async (args) => {
       const { expense_id } = args;
       const body = buildExpenseBody(args as Record<string, unknown>);
-      const receipt = args.receipt ? await loadReceipt(args.receipt, client) : undefined;
-      await assertNotDeleted(client, expense_id);
+      const [receipt] = await allInOrder([
+        args.receipt ? loadReceipt(args.receipt, client) : undefined,
+        assertNotDeleted(client, expense_id),
+      ]);
       return {
         gate: {
           action: 'expense.update',
@@ -460,8 +456,7 @@ export function registerExpenseTools(server: McpServer, client: SplitwiseClient)
     }),
     plan: async (args) => {
       const { expense_id } = args;
-      const receipt = await loadReceipt(args.receipt, client);
-      await assertNotDeleted(client, expense_id);
+      const [receipt] = await allInOrder([loadReceipt(args.receipt, client), assertNotDeleted(client, expense_id)]);
       return {
         gate: {
           action: 'expense.attach_receipt',

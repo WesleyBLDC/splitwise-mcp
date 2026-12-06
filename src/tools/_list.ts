@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { asRecord, buildQueryString, type JsonRecord } from '@chrischall/mcp-utils';
+import { asRecord, buildQueryString, mapWithConcurrency, type JsonRecord } from '@chrischall/mcp-utils';
 import type { SplitwiseClient } from '../client.js';
 import { compactExpense, nameOf, rowExpense } from '../project.js';
 
@@ -164,27 +164,25 @@ function compactComment(raw: unknown): Dict {
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
 }
 
+/** Comment threads fetched at once: enough to hide latency, few enough to stay polite to an undocumented rate limit. */
+const COMMENT_FETCH_CONCURRENCY = 5;
+
 /**
  * Inline each matched row's comments — the reason an entry was deleted is
  * usually written there. Only rows that HAVE comments are fetched, and only the
- * first {@link MAX_COMMENT_ROWS} of them, one request each.
+ * first {@link MAX_COMMENT_ROWS} of them, one request each, a few at a time.
  */
 export async function attachComments(client: SplitwiseClient, raws: unknown[], rows: Dict[]): Promise<{ truncated: boolean }> {
-  let fetched = 0;
-  let truncated = false;
-  for (let i = 0; i < raws.length; i++) {
-    const e = asRecord(raws[i]);
-    if (!e || !(Number(e.comments_count) > 0)) continue;
-    if (fetched === MAX_COMMENT_ROWS) {
-      truncated = true;
-      break;
-    }
-    fetched++;
-    const data = await client.request<unknown>('GET', `/get_comments${buildQueryString({ expense_id: e.id as number })}`);
+  const withComments = raws
+    .map((raw, index) => ({ expense: asRecord(raw), index }))
+    .filter((t): t is { expense: Dict; index: number } => t.expense !== undefined && Number(t.expense.comments_count) > 0);
+  const targets = withComments.slice(0, MAX_COMMENT_ROWS);
+  await mapWithConcurrency(targets, COMMENT_FETCH_CONCURRENCY, async ({ expense, index }) => {
+    const data = await client.request<unknown>('GET', `/get_comments${buildQueryString({ expense_id: expense.id as number })}`);
     const comments = asRecord(data)?.comments;
-    rows[i]!.comments = Array.isArray(comments) ? comments.map(compactComment) : [];
-  }
-  return { truncated };
+    rows[index]!.comments = Array.isArray(comments) ? comments.map(compactComment) : [];
+  });
+  return { truncated: withComments.length > targets.length };
 }
 
 export type ListView = 'compact' | 'full' | 'rows';
