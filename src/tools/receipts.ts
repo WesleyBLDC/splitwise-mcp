@@ -1,17 +1,10 @@
 import { z } from 'zod';
 import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
-import {
-  minifiedResult,
-  imageResult,
-  readEnvVar,
-  resolveOutputDir,
-  writeBinaryOutput,
-  sniffMimeBytes,
-  extensionForMime,
-} from '@chrischall/mcp-utils';
+import { minifiedResult, imageResult, writeBinaryOutput } from '@chrischall/mcp-utils';
 import type { SplitwiseClient } from '../client.js';
 import { UNTRUSTED_DESCRIPTION_SUFFIX, swUntrustedEnvelope } from './_untrusted.js';
 import { moneyMeta } from './hints.js';
+import { PDF_MIME, receiptType, resolveReceiptDir } from './_receipt-output.js';
 
 /** Splitwise's receipt object on an expense — either rendition can be null. */
 interface ExpenseReceipt {
@@ -27,17 +20,6 @@ const MAX_INLINE_BYTES = 4 * 1024 * 1024;
 /** Cap on extracted characters, so a long PDF can't flood the result. */
 const MAX_TEXT_CHARS = 100_000;
 
-const PDF_MIME = 'application/pdf';
-
-/**
- * Names the default output dir, `~/Downloads/splitwise-mcp` (created 0700), used
- * when neither output_dir nor SPLITWISE_OUTPUT_DIR names a place. Not the
- * working directory: under Claude Code that is usually the user's git repo,
- * where a receipt (financial PII) can be committed and pushed by accident
- * (fleet-audit #738).
- */
-const OUTPUT_DIR_NAME = 'splitwise-mcp';
-
 /**
  * Cap on a receipt download. Bounds the body read (a Content-Length over it is
  * refused before reading; a stream that grows past it is cancelled) so a
@@ -47,35 +29,6 @@ const MAX_RECEIPT_BYTES = 25 * 1024 * 1024;
 
 /** Receipts are written owner-only — they carry financial details. */
 const RECEIPT_FILE_MODE = 0o600;
-
-/** Content types that carry no information about the actual format. */
-const GENERIC_TYPES = new Set(['application/octet-stream', 'binary/octet-stream']);
-
-/** `%PDF-` magic bytes — `sniffMimeBytes` only knows the image formats. */
-function isPdf(bytes: Uint8Array): boolean {
-  return bytes.length >= 5 && Buffer.from(bytes.subarray(0, 5)).toString('latin1') === '%PDF-';
-}
-
-/**
- * Best-effort MIME type for the downloaded bytes.
- *
- * The magic bytes win over the declared Content-Type: the header is a hint an
- * object store often gets wrong (`application/force-download`, `application/
- * x-pdf`, `application/octet-stream`), while the signature describes what the
- * bytes actually are. Sniffing only recognises the handful of formats a
- * receipt arrives in, so anything it can't place falls back to what the server
- * claimed — and a claim of nothing-in-particular falls back to undefined.
- *
- * Everything downstream reads this one value, so getting it right here is what
- * keeps the file extension, the inline block's type, and the text-extraction
- * gate agreeing with each other.
- */
-function resolveMimeType(contentType: string | null, bytes: Uint8Array): string | undefined {
-  const sniffed = sniffMimeBytes(bytes) ?? (isPdf(bytes) ? PDF_MIME : undefined);
-  if (sniffed) return sniffed;
-  const declared = (contentType ?? '').split(';')[0]!.trim().toLowerCase();
-  return declared && !GENERIC_TYPES.has(declared) ? declared : undefined;
-}
 
 /**
  * Extract a PDF's text layer. `unpdf` is imported lazily so the cost lands only
@@ -142,7 +95,7 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
         output_dir: z
           .string()
           .describe(
-            'Directory to write the receipt into. Defaults to $SPLITWISE_OUTPUT_DIR, else ~/Downloads/splitwise-mcp. When SPLITWISE_OUTPUT_DIR is set, this must be inside it.',
+            'Directory to write the receipt into, always inside $SPLITWISE_OUTPUT_DIR (else ~/Downloads/splitwise-mcp): a relative path lands under it, and an absolute path elsewhere is refused (reported as write_error).',
           )
           .optional(),
         write: z
@@ -172,7 +125,7 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
         throw new Error(`Splitwise returned an empty receipt body for expense ${id}.`);
       }
 
-      const mimeType = resolveMimeType(asset.contentType, asset.bytes);
+      const type = receiptType(asset.bytes);
       const base64 = Buffer.from(asset.bytes).toString('base64');
 
       // The write is best-effort: a hosted server often runs on a read-only
@@ -188,20 +141,13 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
       let writeError: string | undefined;
       if (shouldWrite) {
         try {
-          // output_dir is model-chosen: once the operator configures
-          // SPLITWISE_OUTPUT_DIR, a per-call directory must stay inside it
-          // (an escape throws, landing in writeError below). Unset keeps the
-          // old, unconfined behaviour.
-          const configuredDir = readEnvVar('SPLITWISE_OUTPUT_DIR');
+          // output_dir is model-chosen and always confined (an escape throws,
+          // landing in writeError below).
           path = writeBinaryOutput({
-            dir: resolveOutputDir(output_dir, 'SPLITWISE_OUTPUT_DIR', {
-              name: OUTPUT_DIR_NAME,
-              ...(configuredDir ? { allowedRoots: [configuredDir] } : {}),
-            }),
+            dir: resolveReceiptDir(output_dir),
             baseName: `splitwise-receipt-${id}`,
             base64,
-            // The MIME type, else the receipt URL's own extension, else `bin`.
-            extension: extensionForMime(mimeType, { url }),
+            extension: type.ext,
             mode: RECEIPT_FILE_MODE,
           });
         } catch (err) {
@@ -220,8 +166,8 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
       let textDiagnosis: string | undefined;
       let textSuggestion: string | undefined;
       if (extract_text === true) {
-        if (mimeType !== PDF_MIME) {
-          textDiagnosis = `Text extraction covers PDFs only; this receipt is ${mimeType ?? 'of an unknown type'}.`;
+        if (type.mime !== PDF_MIME) {
+          textDiagnosis = `Text extraction covers PDFs only; this receipt is ${type.known ? type.mime : 'of an unknown type'}.`;
           textSuggestion = 'Use inline:true to get the bytes.';
         } else {
           try {
@@ -270,7 +216,7 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
 
         const routes: string[] = [];
         if (inline !== true) routes.push('inline:true for the bytes');
-        if (extract_text !== true && mimeType === PDF_MIME)
+        if (extract_text !== true && type.mime === PDF_MIME)
           routes.push("extract_text:true for the PDF's text");
         const advice =
           routes.length > 0
@@ -298,7 +244,7 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
         ...(path !== undefined ? { path } : {}),
         ...(writeError !== undefined ? { write_error: writeError } : {}),
         bytes: asset.bytes.length,
-        content_type: mimeType ?? 'unknown',
+        content_type: type.known ? type.mime : 'unknown',
         // The receipt URL itself is a signed capability, so report only its host.
         source_host: new URL(url).host,
         inline: inlined,
@@ -320,11 +266,10 @@ export function registerReceiptTools(server: McpServer, client: SplitwiseClient)
       const result = minifiedResult(text !== undefined ? swUntrustedEnvelope(payload) : payload);
 
       if (inlined) {
-        const type = mimeType ?? 'application/octet-stream';
         result.content.push(
-          type.startsWith('image/')
-            ? imageResult(base64, type).content[0]!
-            : resourceBlock(`splitwise://expenses/${id}/receipt`, type, base64),
+          type.mime.startsWith('image/')
+            ? imageResult(base64, type.mime).content[0]!
+            : resourceBlock(`splitwise://expenses/${id}/receipt`, type.mime, base64),
         );
       }
       return result;

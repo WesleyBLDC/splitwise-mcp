@@ -50,6 +50,9 @@ src/
                   #   (signing: blobStoreFromEnv from @chrischall/mcp-utils/export)
     receipts.ts   # sw_get_receipt — authenticated receipt download,
                   #   inline bytes, and PDF text extraction
+    _receipt-output.ts # sw_get_receipt policy: resolveReceiptDir (output_dir
+                  #   confined to the root, 0700 dirs) and receiptType (magic
+                  #   bytes against a receipt allowlist; headers never trusted)
     _receipt.ts   # receipt UPLOAD for create/update/attach: loadReceipt (upload_id |
                   #   sandboxed path | base64, magic-byte type check, 10 MiB cap),
                   #   buildReceiptForm, verifyReceiptStored, releaseUpload
@@ -78,7 +81,7 @@ Each tool file exports a `register<Domain>Tools(server, client)` function that c
 
 ```
 SPLITWISE_API_KEY=<your key>   # Required. From https://secure.splitwise.com/apps/register
-SPLITWISE_OUTPUT_DIR=<path>    # Optional. Where sw_get_receipt writes files (default: ~/Downloads/splitwise-mcp, dir 0700, files 0600)
+SPLITWISE_OUTPUT_DIR=<path>    # Optional. Where sw_get_receipt writes files (default: ~/Downloads/splitwise-mcp, dirs it creates 0700, files 0600); a per-call output_dir is always confined inside it
 SPLITWISE_INPUT_DIR=<path>     # Optional. The only dir receipt.path may read; unset (the hosted case) = base64 only
 ```
 
