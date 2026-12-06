@@ -4,8 +4,8 @@
 // what actually goes over the wire — the multipart framing, the field names,
 // the file part, the auth header — and that a receipt-less write is unchanged.
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { createServer, type IncomingMessage, type Server } from 'http';
-import type { AddressInfo } from 'net';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { SplitwiseClient } from '../../src/client.js';
 import { registerExpenseTools } from '../../src/tools/expenses.js';
 import { createTestHarness, parseToolResult } from '../helpers.js';
@@ -31,7 +31,9 @@ let respond: (req: Captured) => unknown;
 let harness: Awaited<ReturnType<typeof createTestHarness>>;
 
 const stored = (id: number) => ({
-  expenses: [{ id, cost: '54.11', receipt: { large: `https://s3.test/${id}/l.pdf`, original: `https://s3.test/${id}/o.pdf` } }],
+  expenses: [
+    { id, cost: '54.11', receipt: { large: `https://s3.test/${id}/l.pdf`, original: `https://s3.test/${id}/o.pdf` } },
+  ],
   errors: {},
 });
 

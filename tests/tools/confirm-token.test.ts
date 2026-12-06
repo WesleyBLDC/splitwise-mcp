@@ -149,19 +149,22 @@ const GATED: Array<{
 ];
 
 describe('every write is gated (client without elicitation → token flow)', () => {
-  it.each(GATED)('$tool: previews first, writes once with the token', async ({ tool, args, method, path, willSend, write }) => {
-    harness = await createTestHarness(registerAll);
-    const { phase1, result } = await confirmedCall(harness, mockRequest, tool, args);
+  it.each(GATED)(
+    '$tool: previews first, writes once with the token',
+    async ({ tool, args, method, path, willSend, write }) => {
+      harness = await createTestHarness(registerAll);
+      const { phase1, result } = await confirmedCall(harness, mockRequest, tool, args);
 
-    expect(typeof phase1.preview.action).toBe('string');
-    expect(phase1.preview).toMatchObject({ method, path });
-    if (willSend === undefined) expect(phase1.preview).not.toHaveProperty('willSend');
-    else expect(phase1.preview.willSend).toEqual(willSend);
+      expect(typeof phase1.preview.action).toBe('string');
+      expect(phase1.preview).toMatchObject({ method, path });
+      if (willSend === undefined) expect(phase1.preview).not.toHaveProperty('willSend');
+      else expect(phase1.preview.willSend).toEqual(willSend);
 
-    expect(result.isError).toBeFalsy();
-    expect(writes(mockRequest)).toBe(1);
-    expect(mockRequest).toHaveBeenCalledWith(...write);
-  });
+      expect(result.isError).toBeFalsy();
+      expect(writes(mockRequest)).toBe(1);
+      expect(mockRequest).toHaveBeenCalledWith(...write);
+    },
+  );
 
   it('no longer advertises a confirm parameter, only confirmToken', async () => {
     harness = await createTestHarness(registerAll);
@@ -193,12 +196,19 @@ describe('token refusals', () => {
   it('changing an argument between the phases is refused as DRAFT_CHANGED and does not write', async () => {
     harness = await createTestHarness(registerAll);
     const first = await harness.callTool('sw_create_expense', {
-      group_id: 1, description: 'Dinner', cost: '50.00', split_equally: true,
+      group_id: 1,
+      description: 'Dinner',
+      cost: '50.00',
+      split_equally: true,
     });
     const { confirmToken } = parseToolResult<{ confirmToken: string }>(first);
 
     const changed = await harness.callTool('sw_create_expense', {
-      group_id: 1, description: 'Dinner', cost: '500.00', split_equally: true, confirmToken,
+      group_id: 1,
+      description: 'Dinner',
+      cost: '500.00',
+      split_equally: true,
+      confirmToken,
     });
     expect(changed.isError).toBe(true);
     const body = parseToolResult<{ error: string; preview: { willSend: { cost: string } } }>(changed);

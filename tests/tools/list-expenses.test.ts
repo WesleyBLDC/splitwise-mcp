@@ -14,10 +14,19 @@ const PAT = { id: 1, first_name: 'Pat', last_name: 'Doe' };
 
 function expense(id: number, over: Record<string, unknown> = {}) {
   return {
-    id, group_id: 5, description: `Item ${id}`, cost: '10.00', currency_code: 'USD',
+    id,
+    group_id: 5,
+    description: `Item ${id}`,
+    cost: '10.00',
+    currency_code: 'USD',
     date: `2026-01-${String((id % 28) + 1).padStart(2, '0')}T12:00:00Z`,
-    created_by: PAT, updated_by: PAT, deleted_at: null, deleted_by: null,
-    category: { id: 18, name: 'General' }, comments_count: 0, receipt: { large: null, original: null },
+    created_by: PAT,
+    updated_by: PAT,
+    deleted_at: null,
+    deleted_by: null,
+    category: { id: 18, name: 'General' },
+    comments_count: 0,
+    receipt: { large: null, original: null },
     users: [{ user: PAT, user_id: 1, paid_share: '10.00', owed_share: '5.00', net_balance: '5.00' }],
     repayments: [],
     ...over,
@@ -104,7 +113,19 @@ describe('sw_list_expenses filters', () => {
     upstream([expense(1, { deleted_at: '2026-02-01T00:00:00Z', deleted_by: SAM, comments_count: 2 })]);
     const [row] = (await list({ view: 'rows' })).expenses;
     expect(Object.keys(row!).sort()).toEqual(
-      ['category', 'comments_count', 'cost', 'created_by', 'currency_code', 'date', 'deleted_at', 'deleted_by', 'description', 'has_receipt', 'id'].sort(),
+      [
+        'category',
+        'comments_count',
+        'cost',
+        'created_by',
+        'currency_code',
+        'date',
+        'deleted_at',
+        'deleted_by',
+        'description',
+        'has_receipt',
+        'id',
+      ].sort(),
     );
     expect(row).toMatchObject({ deleted_by: 'Sam Doe', has_receipt: false });
   });
@@ -121,7 +142,11 @@ describe('sw_list_expenses filters', () => {
   it('refuses a cursor from a different query', async () => {
     upstream(Array.from({ length: 30 }, (_, i) => expense(i + 1)));
     const first = await list({ description_contains: 'item', limit: 2 });
-    const result = await harness.callTool('sw_list_expenses', { description_contains: 'other', limit: 2, cursor: first.next_cursor });
+    const result = await harness.callTool('sw_list_expenses', {
+      description_contains: 'other',
+      limit: 2,
+      cursor: first.next_cursor,
+    });
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.content)).toMatch(/cursor/);
   });
@@ -135,13 +160,26 @@ describe('sw_list_expenses filters', () => {
   });
 
   it('include_comments inlines comments for matched rows that have any', async () => {
-    upstream(
-      [expense(1, { comments_count: 1, description: 'example' }), expense(2, { description: 'example' })],
-      { 1: [{ id: 9, content: 'deleted: duplicate of 3', comment_type: 'User', created_at: '2026-02-01T00:00:00Z', user: SAM }] },
-    );
+    upstream([expense(1, { comments_count: 1, description: 'example' }), expense(2, { description: 'example' })], {
+      1: [
+        {
+          id: 9,
+          content: 'deleted: duplicate of 3',
+          comment_type: 'User',
+          created_at: '2026-02-01T00:00:00Z',
+          user: SAM,
+        },
+      ],
+    });
     const out = await list({ description_contains: 'example', include_comments: true, view: 'rows' });
     expect(out.expenses[0]!.comments).toEqual([
-      { id: 9, author: 'Sam Doe', content: 'deleted: duplicate of 3', comment_type: 'User', created_at: '2026-02-01T00:00:00Z' },
+      {
+        id: 9,
+        author: 'Sam Doe',
+        content: 'deleted: duplicate of 3',
+        comment_type: 'User',
+        created_at: '2026-02-01T00:00:00Z',
+      },
     ]);
     expect(out.expenses[1]).not.toHaveProperty('comments');
     expect(mockRequest).toHaveBeenCalledWith('GET', '/get_comments?expense_id=1');

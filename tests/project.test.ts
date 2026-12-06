@@ -1,5 +1,18 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { compactGroup, compactExpense, compactPerson, rowExpense, EXPENSE_LIST_VIEWS, viewFriends, viewUser, viewGroups, viewExpenses, viewGeneric, PERSON_VIEW_NOTE, SW_VIEWS } from '../src/project.js';
+import {
+  compactGroup,
+  compactExpense,
+  compactPerson,
+  rowExpense,
+  EXPENSE_LIST_VIEWS,
+  viewFriends,
+  viewUser,
+  viewGroups,
+  viewExpenses,
+  viewGeneric,
+  PERSON_VIEW_NOTE,
+  SW_VIEWS,
+} from '../src/project.js';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -9,16 +22,25 @@ const LIVE_GROUP = {
   name: 'Household',
   created_at: '2024-01-01T00:00:00Z',
   updated_at: '2026-09-04T11:48:09Z',
-  members: [{
-    id: 2001, first_name: 'Pat', last_name: 'Doe',
-    picture: { small: 'https://s3/a.png', medium: 'https://s3/b.png', large: 'https://s3/c.png' },
-    custom_picture: true, email: 'c@example.com', registration_status: 'confirmed',
-    balance: [{ currency_code: 'USD', amount: '-6.25' }],
-  }],
+  members: [
+    {
+      id: 2001,
+      first_name: 'Pat',
+      last_name: 'Doe',
+      picture: { small: 'https://s3/a.png', medium: 'https://s3/b.png', large: 'https://s3/c.png' },
+      custom_picture: true,
+      email: 'c@example.com',
+      registration_status: 'confirmed',
+      balance: [{ currency_code: 'USD', amount: '-6.25' }],
+    },
+  ],
   simplify_by_default: false,
   original_debts: [{ from: 1, to: 2, amount: '6.25', currency_code: 'USD' }],
   simplified_debts: [{ from: 1, to: 2, amount: '6.25', currency_code: 'USD' }],
-  whiteboard: null, whiteboard_lock_version: 0, whiteboard_updated_at: null, whiteboard_updated_by: null,
+  whiteboard: null,
+  whiteboard_lock_version: 0,
+  whiteboard_updated_at: null,
+  whiteboard_updated_by: null,
   group_type: 'home',
   invite_link: 'https://www.splitwise.com/join/abc',
   group_reminders: { enabled: false },
@@ -47,8 +69,13 @@ const LIVE_FRIEND = {
 // not return. The key set is the contract now.
 describe('compactPerson', () => {
   it('returns exactly {id, name, email, registration_status, balance}', () => {
-    expect(Object.keys(compactPerson(LIVE_FRIEND)).sort())
-      .toEqual(['balance', 'email', 'id', 'name', 'registration_status']);
+    expect(Object.keys(compactPerson(LIVE_FRIEND)).sort()).toEqual([
+      'balance',
+      'email',
+      'id',
+      'name',
+      'registration_status',
+    ]);
   });
 
   it('MERGES first_name + last_name into name, and does not keep either', () => {
@@ -87,7 +114,8 @@ describe('compactPerson', () => {
   });
 
   it('backs viewFriends and viewUser, so both tools answer in the same shape', () => {
-    const fromList = (viewFriends('compact', { friends: [LIVE_FRIEND] }) as { friends: Record<string, unknown>[] }).friends[0];
+    const fromList = (viewFriends('compact', { friends: [LIVE_FRIEND] }) as { friends: Record<string, unknown>[] })
+      .friends[0];
     const fromOne = (viewUser('compact', { user: LIVE_FRIEND }) as { user: Record<string, unknown> }).user;
     expect(fromList).toEqual(fromOne);
     expect(fromOne).toEqual(compactPerson(LIVE_FRIEND));
@@ -120,11 +148,15 @@ describe('compactGroup', () => {
       name: 'Household',
       group_type: 'home',
       invite_link: 'https://www.splitwise.com/join/abc',
-      members: [{
-        id: 2001, name: 'Pat Doe', email: 'c@example.com',
-        registration_status: 'confirmed',
-        balance: [{ currency_code: 'USD', amount: '-6.25' }],
-      }],
+      members: [
+        {
+          id: 2001,
+          name: 'Pat Doe',
+          email: 'c@example.com',
+          registration_status: 'confirmed',
+          balance: [{ currency_code: 'USD', amount: '-6.25' }],
+        },
+      ],
       simplified_debts: [{ from: 1, to: 2, amount: '6.25', currency_code: 'USD' }],
     });
   });
@@ -137,23 +169,59 @@ describe('compactGroup', () => {
 
 /** The shape a live `GET /get_expenses` actually returns (captured 2026-09-04). */
 const LIVE_EXPENSE = {
-  id: 3001, group_id: 1001, expense_bundle_id: null,
+  id: 3001,
+  group_id: 1001,
+  expense_bundle_id: null,
   description: 'Kids new shoes',
-  repeats: false, repeat_interval: null, email_reminder: false, email_reminder_in_advance: -1,
-  next_repeat: null, details: null, comments_count: 0, payment: false,
-  creation_method: 'equal', transaction_method: 'offline', transaction_confirmed: false,
-  transaction_id: null, transaction_status: null,
-  cost: '60.00', currency_code: 'USD',
+  repeats: false,
+  repeat_interval: null,
+  email_reminder: false,
+  email_reminder_in_advance: -1,
+  next_repeat: null,
+  details: null,
+  comments_count: 0,
+  payment: false,
+  creation_method: 'equal',
+  transaction_method: 'offline',
+  transaction_confirmed: false,
+  transaction_id: null,
+  transaction_status: null,
+  cost: '60.00',
+  currency_code: 'USD',
   repayments: [{ from: 2001, to: 2002, amount: '30.00' }],
-  date: '2026-09-02T22:37:44Z', created_at: '2026-09-02T22:38:05Z',
-  created_by: { id: 2002, first_name: 'Sam', last_name: 'Doe', picture: { medium: 'https://s3/a.png' }, custom_picture: false },
-  updated_at: '2026-09-02T22:38:06Z', updated_by: { id: 2002, first_name: 'Sam', last_name: 'Doe', picture: { medium: 'https://s3/a.png' } },
-  deleted_at: null, deleted_by: null,
+  date: '2026-09-02T22:37:44Z',
+  created_at: '2026-09-02T22:38:05Z',
+  created_by: {
+    id: 2002,
+    first_name: 'Sam',
+    last_name: 'Doe',
+    picture: { medium: 'https://s3/a.png' },
+    custom_picture: false,
+  },
+  updated_at: '2026-09-02T22:38:06Z',
+  updated_by: { id: 2002, first_name: 'Sam', last_name: 'Doe', picture: { medium: 'https://s3/a.png' } },
+  deleted_at: null,
+  deleted_by: null,
   category: { id: 41, name: 'Clothing' },
-  receipt: { large: 'https://www.splitwise.com/api/v4.0/expenses/3001/receipt?x=1.jpeg&size=large', original: 'https://www.splitwise.com/api/v4.0/expenses/3001/receipt?x=1.jpeg' },
+  receipt: {
+    large: 'https://www.splitwise.com/api/v4.0/expenses/3001/receipt?x=1.jpeg&size=large',
+    original: 'https://www.splitwise.com/api/v4.0/expenses/3001/receipt?x=1.jpeg',
+  },
   users: [
-    { user: { id: 2002, first_name: 'Sam', last_name: 'Doe', picture: { medium: 'https://s3/a.png' } }, user_id: 2002, paid_share: '60.00', owed_share: '30.00', net_balance: '30.00' },
-    { user: { id: 2001, first_name: 'Pat', last_name: 'Doe', picture: { medium: 'https://s3/b.jpg' } }, user_id: 2001, paid_share: '0.0', owed_share: '30.00', net_balance: '-30.00' },
+    {
+      user: { id: 2002, first_name: 'Sam', last_name: 'Doe', picture: { medium: 'https://s3/a.png' } },
+      user_id: 2002,
+      paid_share: '60.00',
+      owed_share: '30.00',
+      net_balance: '30.00',
+    },
+    {
+      user: { id: 2001, first_name: 'Pat', last_name: 'Doe', picture: { medium: 'https://s3/b.jpg' } },
+      user_id: 2001,
+      paid_share: '0.0',
+      owed_share: '30.00',
+      net_balance: '-30.00',
+    },
   ],
 };
 
@@ -167,17 +235,32 @@ describe('compactExpense', () => {
 
   it('keeps cost, currency, date, category and repayments', () => {
     expect(compactExpense(LIVE_EXPENSE)).toMatchObject({
-      id: 3001, group_id: 1001, description: 'Kids new shoes',
-      cost: '60.00', currency_code: 'USD', date: '2026-09-02T22:37:44Z',
-      category: 'Clothing', created_by: 'Sam Doe',
+      id: 3001,
+      group_id: 1001,
+      description: 'Kids new shoes',
+      cost: '60.00',
+      currency_code: 'USD',
+      date: '2026-09-02T22:37:44Z',
+      category: 'Clothing',
+      created_by: 'Sam Doe',
       repayments: [{ from: 2001, to: 2002, amount: '30.00' }],
     });
   });
 
   it('drops the eleven near-constant repeat/reminder/transaction fields', () => {
     const text = JSON.stringify(compactExpense(LIVE_EXPENSE));
-    for (const key of ['repeats', 'repeat_interval', 'email_reminder', 'next_repeat', 'transaction_method',
-      'transaction_confirmed', 'transaction_id', 'transaction_status', 'expense_bundle_id', 'creation_method']) {
+    for (const key of [
+      'repeats',
+      'repeat_interval',
+      'email_reminder',
+      'next_repeat',
+      'transaction_method',
+      'transaction_confirmed',
+      'transaction_id',
+      'transaction_status',
+      'expense_bundle_id',
+      'creation_method',
+    ]) {
       expect(text).not.toContain(key);
     }
   });
@@ -196,27 +279,43 @@ describe('compactExpense', () => {
   it('names who last updated it, and who deleted it when deleted', () => {
     expect(compactExpense(LIVE_EXPENSE).updated_by).toBe('Sam Doe');
     expect(compactExpense(LIVE_EXPENSE)).not.toHaveProperty('deleted_by');
-    const deleted = { ...LIVE_EXPENSE, deleted_at: '2026-09-03T00:00:00Z', deleted_by: { id: 2001, first_name: 'Pat', last_name: 'Doe' } };
+    const deleted = {
+      ...LIVE_EXPENSE,
+      deleted_at: '2026-09-03T00:00:00Z',
+      deleted_by: { id: 2001, first_name: 'Pat', last_name: 'Doe' },
+    };
     expect(compactExpense(deleted)).toMatchObject({ deleted_at: '2026-09-03T00:00:00Z', deleted_by: 'Pat Doe' });
   });
 
   it('surfaces deleted_at when set, so a deleted expense is not silently counted', () => {
     expect(compactExpense(LIVE_EXPENSE)).not.toHaveProperty('deleted_at');
-    expect(compactExpense({ ...LIVE_EXPENSE, deleted_at: '2026-09-03T00:00:00Z' }).deleted_at).toBe('2026-09-03T00:00:00Z');
+    expect(compactExpense({ ...LIVE_EXPENSE, deleted_at: '2026-09-03T00:00:00Z' }).deleted_at).toBe(
+      '2026-09-03T00:00:00Z',
+    );
   });
 });
 
 describe('rowExpense', () => {
   it('is the reconciliation row: exactly these keys', () => {
     expect(rowExpense(LIVE_EXPENSE)).toEqual({
-      id: 3001, date: '2026-09-02T22:37:44Z', description: 'Kids new shoes',
-      cost: '60.00', currency_code: 'USD', category: 'Clothing', created_by: 'Sam Doe',
-      comments_count: 0, has_receipt: true,
+      id: 3001,
+      date: '2026-09-02T22:37:44Z',
+      description: 'Kids new shoes',
+      cost: '60.00',
+      currency_code: 'USD',
+      category: 'Clothing',
+      created_by: 'Sam Doe',
+      comments_count: 0,
+      has_receipt: true,
     });
   });
 
   it('carries deleted_at and deleted_by on a deleted row', () => {
-    const deleted = { ...LIVE_EXPENSE, deleted_at: '2026-09-03T00:00:00Z', deleted_by: { first_name: 'Pat', last_name: 'Doe' } };
+    const deleted = {
+      ...LIVE_EXPENSE,
+      deleted_at: '2026-09-03T00:00:00Z',
+      deleted_by: { first_name: 'Pat', last_name: 'Doe' },
+    };
     expect(rowExpense(deleted)).toMatchObject({ deleted_at: '2026-09-03T00:00:00Z', deleted_by: 'Pat Doe' });
   });
 
@@ -250,7 +349,9 @@ describe('the rungs', () => {
   });
 
   it('viewGeneric strips avatars from a payload with no hand-written projection', () => {
-    const out = viewGeneric('compact', { notifications: [{ id: 1, content: 'x', image_url: 'https://s3/n.png' }] }) as never;
+    const out = viewGeneric('compact', {
+      notifications: [{ id: 1, content: 'x', image_url: 'https://s3/n.png' }],
+    }) as never;
     expect(JSON.stringify(out)).not.toContain('image_url');
     expect(JSON.stringify(out)).toContain('"content":"x"');
   });

@@ -19,7 +19,6 @@ export interface CategoryCatalog {
   parents: Map<string, Category[]>;
 }
 
-
 function indexCatalog(raw: unknown): CategoryCatalog {
   const subs: Category[] = [];
   const parents = new Map<string, Category[]>();
@@ -62,7 +61,8 @@ export function compactCategories(catalog: CategoryCatalog): { categories: JsonR
     .map((parent) => ({
       id: parent.id,
       name: parent.name,
-      subcategories: catalog.parents.get((parent.name as string).toLowerCase())?.map(({ id, name }) => ({ id, name })) ?? [],
+      subcategories:
+        catalog.parents.get((parent.name as string).toLowerCase())?.map(({ id, name }) => ({ id, name })) ?? [],
     }));
   return { categories };
 }
@@ -79,11 +79,15 @@ export async function resolveCategory(client: SplitwiseClient, name: string): Pr
   const exact = subs.filter((c) => c.name.toLowerCase() === want);
   if (exact.length === 1) return exact[0]!;
   if (exact.length > 1) {
-    throw new Error(`category "${name}" is ambiguous: ${exact.map((c) => `${c.parent} › ${c.name} (${c.id})`).join(', ')}. Pass category_id.`);
+    throw new Error(
+      `category "${name}" is ambiguous: ${exact.map((c) => `${c.parent} › ${c.name} (${c.id})`).join(', ')}. Pass category_id.`,
+    );
   }
   const children = parents.get(want);
   if (children) {
-    throw new Error(`category "${name}" is a parent category; pick one of its subcategories: ${children.map((c) => c.name).join(', ')}`);
+    throw new Error(
+      `category "${name}" is a parent category; pick one of its subcategories: ${children.map((c) => c.name).join(', ')}`,
+    );
   }
   const words = want.split(/\W+/).filter(Boolean);
   const close = subs

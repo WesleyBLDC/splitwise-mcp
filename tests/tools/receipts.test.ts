@@ -1,5 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type { CallToolResult } from '@modelcontextprotocol/server';
@@ -12,8 +21,7 @@ const { registerReceiptTools } = await import('../../src/tools/receipts.js');
 
 // The receipt URL shapes Splitwise actually serves: its own API (needs the key)
 // and a presigned S3 URL (must NOT be sent the key).
-const API_RECEIPT_URL =
-  'https://www.splitwise.com/api/v4.0/expenses/3003/receipt?cachebust=abc123&size=large';
+const API_RECEIPT_URL = 'https://www.splitwise.com/api/v4.0/expenses/3003/receipt?cachebust=abc123&size=large';
 const S3_RECEIPT_URL =
   'https://splitwise.s3.amazonaws.com/uploads/expense/receipt/3003/receipt.pdf?X-Amz-Signature=SECRETSIG';
 
@@ -32,7 +40,10 @@ function makePdf(lines: string[]): Uint8Array {
   const objects = [
     Buffer.from('<</Type/Catalog/Pages 2 0 R>>', 'latin1'),
     Buffer.from('<</Type/Pages/Kids[3 0 R]/Count 1>>', 'latin1'),
-    Buffer.from('<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', 'latin1'),
+    Buffer.from(
+      '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+      'latin1',
+    ),
     Buffer.concat([
       Buffer.from(`<</Length ${stream.length}>>stream\n`, 'latin1'),
       stream,
@@ -47,11 +58,7 @@ function makePdf(lines: string[]): Uint8Array {
   let at = head.length;
   objects.forEach((body, i) => {
     offsets.push(at);
-    const obj = Buffer.concat([
-      Buffer.from(`${i + 1} 0 obj`, 'latin1'),
-      body,
-      Buffer.from('endobj\n', 'latin1'),
-    ]);
+    const obj = Buffer.concat([Buffer.from(`${i + 1} 0 obj`, 'latin1'), body, Buffer.from('endobj\n', 'latin1')]);
     chunks.push(obj);
     at += obj.length;
   });
@@ -174,13 +181,20 @@ describe('sw_get_receipt', () => {
   });
 
   it('downloads the receipt bytes and writes them to a file', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL, large: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(JPEG, 'image/jpeg'));
     const harness = await harnessWith(fetchMock);
 
     const result = await harness.callTool('sw_get_receipt', { id: 3003, output_dir: outputDir });
-    const body = parseToolResult<{ path: string; bytes: number; content_type: string; size: string; source_host: string }>(result);
+    const body = parseToolResult<{
+      path: string;
+      bytes: number;
+      content_type: string;
+      size: string;
+      source_host: string;
+    }>(result);
 
     expect(result.isError).toBeFalsy();
     expect(body.size).toBe('original');
@@ -195,7 +209,8 @@ describe('sw_get_receipt', () => {
   });
 
   it('sends the API key when the receipt is served by Splitwise itself', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(JPEG, 'image/jpeg'));
     const harness = await harnessWith(fetchMock);
@@ -211,7 +226,8 @@ describe('sw_get_receipt', () => {
   });
 
   it('never sends the API key to a presigned third-party host', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: S3_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(PDF, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -225,7 +241,8 @@ describe('sw_get_receipt', () => {
   });
 
   it('falls back to the other rendition and says so', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL, large: null }))
       .mockResolvedValueOnce(binaryResponse(PDF, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -245,7 +262,8 @@ describe('sw_get_receipt', () => {
   });
 
   it('sniffs a PDF served as application/octet-stream', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(PDF, 'application/octet-stream'));
     const harness = await harnessWith(fetchMock);
@@ -261,7 +279,8 @@ describe('sw_get_receipt', () => {
   });
 
   it('returns an image inline when asked, alongside the written path', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(JPEG, 'image/jpeg'));
     const harness = await harnessWith(fetchMock);
@@ -283,7 +302,8 @@ describe('sw_get_receipt', () => {
   it('returns a PDF inline as an embedded resource', async () => {
     // The whole point of the fix: a caller with no access to this server's
     // filesystem still gets the bytes.
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(PDF, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -308,7 +328,8 @@ describe('sw_get_receipt', () => {
   });
 
   it('extracts the text layer of a PDF receipt', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(TEXT_PDF, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -333,7 +354,8 @@ describe('sw_get_receipt', () => {
   });
 
   it('says so when a PDF has no text layer to extract', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(SCANNED_PDF, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -353,7 +375,8 @@ describe('sw_get_receipt', () => {
   });
 
   it('declines to extract text from an image receipt', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(JPEG, 'image/jpeg'));
     const harness = await harnessWith(fetchMock);
@@ -373,7 +396,8 @@ describe('sw_get_receipt', () => {
   });
 
   it('skips the write entirely when write:false', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(PDF, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -399,7 +423,8 @@ describe('sw_get_receipt', () => {
     // An output_dir nested under a regular file makes mkdir fail as ENOTDIR
     // for any uid, root included.
     writeFileSync(join(outputDir, 'blocker'), 'not a directory');
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(PDF, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -422,7 +447,8 @@ describe('sw_get_receipt', () => {
 
   it('fails loudly when the write fails and nothing was asked for in its place', async () => {
     writeFileSync(join(outputDir, 'blocker'), 'not a directory');
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(PDF, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -443,7 +469,8 @@ describe('sw_get_receipt', () => {
   it('trusts the magic bytes over a mis-declared Content-Type', async () => {
     // Object stores hand out application/force-download, application/x-pdf and
     // friends. Believing the header would misname the file AND refuse text.
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(TEXT_PDF, 'application/force-download'));
     const harness = await harnessWith(fetchMock);
@@ -471,7 +498,8 @@ describe('sw_get_receipt', () => {
     [API_RECEIPT_URL, 'image/svg+xml'],
   ])('treats unrecognised bytes from %s (%s) as unknown .bin', async (receiptUrl, contentType) => {
     const unknown = new Uint8Array([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: receiptUrl }))
       .mockResolvedValueOnce(binaryResponse(unknown, contentType));
     const harness = await harnessWith(fetchMock);
@@ -487,7 +515,8 @@ describe('sw_get_receipt', () => {
     // Read-only server + extract_text on a scan: advising extract_text:true
     // here would be advice to repeat the call that just failed.
     writeFileSync(join(outputDir, 'blocker'), 'not a directory');
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(SCANNED_PDF, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -513,7 +542,8 @@ describe('sw_get_receipt', () => {
     const bigScan = new Uint8Array(4 * 1024 * 1024 + 1);
     bigScan.set(SCANNED_PDF.subarray(0, Math.min(SCANNED_PDF.length, bigScan.length)));
     writeFileSync(join(outputDir, 'blocker'), 'not a directory');
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(bigScan, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -543,7 +573,8 @@ describe('sw_get_receipt', () => {
     // text_note must not advise a flag inline_skipped already reports as refused.
     const bigScan = new Uint8Array(4 * 1024 * 1024 + 1);
     bigScan.set(SCANNED_PDF.subarray(0, Math.min(SCANNED_PDF.length, bigScan.length)));
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(bigScan, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -581,7 +612,8 @@ describe('sw_get_receipt', () => {
   });
 
   it('never leaks a signed receipt URL into an error message', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: S3_RECEIPT_URL }))
       .mockResolvedValueOnce(new Response('<Error><Code>AccessDenied</Code></Error>', { status: 403 }));
     const harness = await harnessWith(fetchMock);
@@ -600,7 +632,8 @@ describe('sw_get_receipt', () => {
   });
 
   it('reports an empty receipt body rather than writing a zero-byte file', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(new Uint8Array(0), 'image/jpeg'));
     const harness = await harnessWith(fetchMock);
@@ -618,7 +651,8 @@ describe('sw_get_receipt', () => {
     // 4 MB + 1 byte, with JPEG magic bytes so it is unambiguously an image.
     const big = new Uint8Array(4 * 1024 * 1024 + 1);
     big.set(JPEG.subarray(0, 3));
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(big, 'image/jpeg'));
     const harness = await harnessWith(fetchMock);
@@ -646,12 +680,16 @@ describe('sw_get_receipt', () => {
     // S3's SignatureDoesNotMatch body echoes the signed URL. Redaction keys off
     // the exact query we sent, so it scrubs the echo too — not just the request
     // path the error formatter happens to name.
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: S3_RECEIPT_URL }))
       .mockResolvedValueOnce(
-        new Response(`<Error><Code>SignatureDoesNotMatch</Code><StringToSign>${S3_RECEIPT_URL}</StringToSign></Error>`, {
-          status: 403,
-        }),
+        new Response(
+          `<Error><Code>SignatureDoesNotMatch</Code><StringToSign>${S3_RECEIPT_URL}</StringToSign></Error>`,
+          {
+            status: 403,
+          },
+        ),
       );
     const harness = await harnessWith(fetchMock);
 
@@ -694,7 +732,8 @@ describe('sw_get_receipt output_dir confinement', () => {
   });
 
   function receiptFetch() {
-    return vi.fn()
+    return vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(JPEG, 'image/jpeg'));
   }
@@ -770,7 +809,6 @@ describe('sw_get_receipt output_dir confinement', () => {
 
     await harness.close();
   });
-
 });
 
 // fleet-audit #738: a receipt is financial PII. It must not land in the
@@ -779,7 +817,8 @@ describe('sw_get_receipt output_dir confinement', () => {
 // world-readable.
 describe('sw_get_receipt file-write defaults', () => {
   function fetchJpeg() {
-    return vi.fn()
+    return vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(JPEG, 'image/jpeg'));
   }
@@ -819,9 +858,7 @@ describe('sw_get_receipt file-write defaults', () => {
     process.env.HOME = fakeHome;
     const harness = await harnessWith(fetchJpeg());
 
-    const body = parseToolResult<{ path: string }>(
-      await harness.callTool('sw_get_receipt', { id: 3003 }),
-    );
+    const body = parseToolResult<{ path: string }>(await harness.callTool('sw_get_receipt', { id: 3003 }));
     const defaultDir = join(fakeHome, 'Downloads', 'splitwise-mcp');
     expect(body.path.startsWith(defaultDir)).toBe(true);
     expect(body.path.startsWith(process.cwd())).toBe(false);
@@ -848,14 +885,21 @@ describe('sw_get_receipt download size cap', () => {
   it('refuses a receipt over 25 MiB without reading it, and writes nothing', async () => {
     let pulled = 0;
     const body = new ReadableStream<Uint8Array>(
-      { pull(c) { pulled++; c.enqueue(JPEG); c.close(); } },
+      {
+        pull(c) {
+          pulled++;
+          c.enqueue(JPEG);
+          c.close();
+        },
+      },
       { highWaterMark: 0 },
     );
     const oversized = new Response(body, {
       status: 200,
       headers: { 'content-type': 'image/jpeg', 'content-length': String(25 * 1024 * 1024 + 1) },
     });
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(oversized);
     const harness = await harnessWith(fetchMock);
@@ -870,7 +914,8 @@ describe('sw_get_receipt download size cap', () => {
   });
   it('allows a receipt larger than the client-wide JSON cap but within 25 MiB', async () => {
     // Declared length only: the cap check reads Content-Length before the body.
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(
         new Response(JPEG, {
@@ -890,7 +935,8 @@ describe('sw_get_receipt download size cap', () => {
 
 describe('sw_get_receipt untrusted text', () => {
   it('fences extracted PDF text as untrusted, markers first', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(TEXT_PDF, 'application/pdf'));
     const harness = await harnessWith(fetchMock);
@@ -907,7 +953,8 @@ describe('sw_get_receipt untrusted text', () => {
   });
 
   it('leaves a result with no extracted text unfenced', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(expenseResponse({ original: API_RECEIPT_URL }))
       .mockResolvedValueOnce(binaryResponse(JPEG, 'image/jpeg'));
     const harness = await harnessWith(fetchMock);

@@ -2,10 +2,7 @@
   "mcpServers": {
     "splitwise": {
       "command": "npx",
-      "args": [
-        "-y",
-        "splitwise-mcp"
-      ],
+      "args": ["-y", "splitwise-mcp"],
       "env": {
         "SPLITWISE_API_KEY": "${SPLITWISE_API_KEY}",
         "SPLITWISE_OUTPUT_DIR": "${SPLITWISE_OUTPUT_DIR}",

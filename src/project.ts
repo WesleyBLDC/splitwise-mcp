@@ -1,4 +1,12 @@
-import { asArray, asRecord, projectOrRaw, pruneUndefined, stripMediaUrls, type JsonRecord, type View } from '@chrischall/mcp-utils';
+import {
+  asArray,
+  asRecord,
+  projectOrRaw,
+  pruneUndefined,
+  stripMediaUrls,
+  type JsonRecord,
+  type View,
+} from '@chrischall/mcp-utils';
 
 /**
  * The compact projection (`@chrischall/mcp-utils`' `view` vocabulary;
@@ -182,7 +190,13 @@ export const EXPENSE_LIST_VIEWS = [...SW_VIEWS, 'rows'] as const;
  * fifty good ones is a hole in the middle of an answer, and indistinguishable
  * from an expense with no content.
  */
-function projectList(view: View, payload: unknown, key: string, map: (item: unknown) => JsonRecord, context: string): unknown {
+function projectList(
+  view: View,
+  payload: unknown,
+  key: string,
+  map: (item: unknown) => JsonRecord,
+  context: string,
+): unknown {
   if (view !== 'compact') return payload;
   return projectOrRaw(
     payload,
@@ -196,12 +210,21 @@ function projectList(view: View, payload: unknown, key: string, map: (item: unkn
   );
 }
 
-export const viewGroups = (view: View, p: unknown): unknown => projectList(view, p, 'groups', compactGroup, 'GET /get_groups');
-export const viewFriends = (view: View, p: unknown): unknown => projectList(view, p, 'friends', compactPerson, 'GET /get_friends');
-export const viewExpenses = (view: View, p: unknown): unknown => projectList(view, p, 'expenses', compactExpense, 'GET /get_expenses');
+export const viewGroups = (view: View, p: unknown): unknown =>
+  projectList(view, p, 'groups', compactGroup, 'GET /get_groups');
+export const viewFriends = (view: View, p: unknown): unknown =>
+  projectList(view, p, 'friends', compactPerson, 'GET /get_friends');
+export const viewExpenses = (view: View, p: unknown): unknown =>
+  projectList(view, p, 'expenses', compactExpense, 'GET /get_expenses');
 
 /** One record under `<key>` rather than an array of them. */
-function projectOne(view: View, payload: unknown, key: string, map: (item: unknown) => JsonRecord, context: string): unknown {
+function projectOne(
+  view: View,
+  payload: unknown,
+  key: string,
+  map: (item: unknown) => JsonRecord,
+  context: string,
+): unknown {
   if (view !== 'compact') return payload;
   return projectOrRaw(
     payload,
@@ -214,9 +237,12 @@ function projectOne(view: View, payload: unknown, key: string, map: (item: unkno
   );
 }
 
-export const viewGroup = (view: View, p: unknown): unknown => projectOne(view, p, 'group', compactGroup, 'GET /get_group/{id}');
-export const viewExpense = (view: View, p: unknown): unknown => projectOne(view, p, 'expense', compactExpense, 'GET /get_expense/{id}');
-export const viewUser = (view: View, p: unknown): unknown => projectOne(view, p, 'user', compactPerson, 'GET /get_user/{id}');
+export const viewGroup = (view: View, p: unknown): unknown =>
+  projectOne(view, p, 'group', compactGroup, 'GET /get_group/{id}');
+export const viewExpense = (view: View, p: unknown): unknown =>
+  projectOne(view, p, 'expense', compactExpense, 'GET /get_expense/{id}');
+export const viewUser = (view: View, p: unknown): unknown =>
+  projectOne(view, p, 'user', compactPerson, 'GET /get_user/{id}');
 
 /**
  * The rung for a payload with no hand-written projection: `compact` still

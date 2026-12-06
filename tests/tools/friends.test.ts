@@ -9,7 +9,9 @@ const mockRequest = vi.spyOn(client, 'request').mockResolvedValue(undefined as n
 let harness: Awaited<ReturnType<typeof createTestHarness>>;
 
 beforeEach(() => mockRequest.mockClear());
-afterAll(async () => { if (harness) await harness.close(); });
+afterAll(async () => {
+  if (harness) await harness.close();
+});
 
 describe('friend tools', () => {
   it('setup', async () => {
@@ -34,14 +36,17 @@ describe('friend tools', () => {
   describe('sw_create_friend', () => {
     it('calls POST /create_friend with required user_email', async () => {
       mockRequest.mockResolvedValue({ friends: [] });
-      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_friend', { user_email: 'new@example.com' });
+      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_friend', {
+        user_email: 'new@example.com',
+      });
       expect(mockRequest).toHaveBeenCalledWith('POST', '/create_friend', { user_email: 'new@example.com' });
       expect(result.isError).toBeFalsy();
     });
 
     it('includes optional name fields when provided', async () => {
       mockRequest.mockResolvedValue({ friends: [] });
-      await confirmedCall(harness, mockRequest, 'sw_create_friend', { user_email: 'new@example.com',
+      await confirmedCall(harness, mockRequest, 'sw_create_friend', {
+        user_email: 'new@example.com',
         user_first_name: 'Jane',
         user_last_name: 'Doe',
       });

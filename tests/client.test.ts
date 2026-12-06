@@ -60,7 +60,7 @@ describe('SplitwiseClient', () => {
         headers: expect.objectContaining({
           Authorization: 'Bearer injected-user-key',
         }),
-      })
+      }),
     );
   });
 
@@ -77,7 +77,7 @@ describe('SplitwiseClient', () => {
         headers: expect.objectContaining({
           Authorization: 'Bearer test-key',
         }),
-      })
+      }),
     );
   });
 
@@ -95,18 +95,18 @@ describe('SplitwiseClient', () => {
   });
 
   it('throws on 401', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(
-      async () => new Response(null, { status: 401, statusText: 'Unauthorized' }),
-    ));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => new Response(null, { status: 401, statusText: 'Unauthorized' })),
+    );
 
     const client = new SplitwiseClient();
-    await expect(client.request('GET', '/get_current_user')).rejects.toThrow(
-      'SPLITWISE_API_KEY is invalid or missing'
-    );
+    await expect(client.request('GET', '/get_current_user')).rejects.toThrow('SPLITWISE_API_KEY is invalid or missing');
   });
 
   it('retries once on 429 then succeeds', async () => {
-    const mockFetch = vi.fn()
+    const mockFetch = vi
+      .fn()
       .mockImplementationOnce(async () => new Response(null, { status: 429, statusText: 'Too Many Requests' }))
       .mockImplementationOnce(async () => jsonResponse({ ok: true }));
     vi.stubGlobal('fetch', mockFetch);
@@ -123,9 +123,10 @@ describe('SplitwiseClient', () => {
   });
 
   it('throws after two 429 responses', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(
-      async () => new Response(null, { status: 429, statusText: 'Too Many Requests' }),
-    ));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => new Response(null, { status: 429, statusText: 'Too Many Requests' })),
+    );
     vi.useFakeTimers();
 
     const client = new SplitwiseClient();
@@ -137,35 +138,39 @@ describe('SplitwiseClient', () => {
   });
 
   it('throws on other non-2xx errors', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(
-      async () => new Response('', { status: 500, statusText: 'Internal Server Error' }),
-    ));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => new Response('', { status: 500, statusText: 'Internal Server Error' })),
+    );
 
     const client = new SplitwiseClient();
     await expect(client.request('GET', '/get_current_user')).rejects.toThrow(
-      'Splitwise error 500 for GET /get_current_user'
+      'Splitwise error 500 for GET /get_current_user',
     );
   });
 
   it('surfaces (redacted, truncated) upstream error body on non-2xx', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(
-      async () =>
-        new Response(JSON.stringify({ errors: { base: ['Invalid expense'] } }), {
-          status: 400,
-          statusText: 'Bad Request',
-        }),
-    ));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(
+        async () =>
+          new Response(JSON.stringify({ errors: { base: ['Invalid expense'] } }), {
+            status: 400,
+            statusText: 'Bad Request',
+          }),
+      ),
+    );
 
     const client = new SplitwiseClient();
     await expect(client.request('POST', '/create_expense', {})).rejects.toThrow(
-      'Splitwise error 400 for POST /create_expense: {"errors":{"base":["Invalid expense"]}}'
+      'Splitwise error 400 for POST /create_expense: {"errors":{"base":["Invalid expense"]}}',
     );
   });
 
   it('blames the asset host, not Splitwise, for a 429 on the anonymous path', async () => {
-    const mockFetch = vi.fn().mockImplementation(
-      async () => new Response(null, { status: 429, statusText: 'Too Many Requests' }),
-    );
+    const mockFetch = vi
+      .fn()
+      .mockImplementation(async () => new Response(null, { status: 429, statusText: 'Too Many Requests' }));
     vi.stubGlobal('fetch', mockFetch);
     vi.useFakeTimers();
 
@@ -178,9 +183,11 @@ describe('SplitwiseClient', () => {
   });
 
   it('sends no Authorization header to a non-Splitwise asset host', async () => {
-    const mockFetch = vi.fn().mockImplementation(
-      async () => new Response(new Uint8Array(4), { status: 200, headers: { 'content-type': 'application/pdf' } }),
-    );
+    const mockFetch = vi
+      .fn()
+      .mockImplementation(
+        async () => new Response(new Uint8Array(4), { status: 200, headers: { 'content-type': 'application/pdf' } }),
+      );
     vi.stubGlobal('fetch', mockFetch);
 
     const client = new SplitwiseClient();
@@ -192,12 +199,15 @@ describe('SplitwiseClient', () => {
 
   it('reports a timed-out write as outcome-unknown, not a plain timeout (mcp-utils 3)', async () => {
     // A hung fetch that honours its abort signal, as a real one does.
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(
-      (_url: string, init: RequestInit) =>
-        new Promise((_resolve, reject) => {
-          init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
-        }),
-    ));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+          }),
+      ),
+    );
     vi.useFakeTimers();
     try {
       const client = new SplitwiseClient();
@@ -251,7 +261,7 @@ describe('SplitwiseClient', () => {
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ description: 'Dinner', cost: '50.00' }),
-      })
+      }),
     );
   });
 });
@@ -264,7 +274,13 @@ describe('SplitwiseClient response size caps (fleet-audit #733)', () => {
   it('refuses an API response whose Content-Length is over the client-wide cap, without reading it', async () => {
     let pulled = 0;
     const body = new ReadableStream<Uint8Array>(
-      { pull(c) { pulled++; c.enqueue(new TextEncoder().encode('{}')); c.close(); } },
+      {
+        pull(c) {
+          pulled++;
+          c.enqueue(new TextEncoder().encode('{}'));
+          c.close();
+        },
+      },
       { highWaterMark: 0 },
     );
     const res = new Response(body, { status: 200, headers: { 'content-length': String(MAX_RESPONSE_BYTES + 1) } });
@@ -280,16 +296,25 @@ describe('SplitwiseClient response size caps (fleet-audit #733)', () => {
 
   it('refuses a streamed body that grows past the cap', async () => {
     const big = new Uint8Array(MAX_RESPONSE_BYTES + 1);
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(big, { status: 200 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => new Response(big, { status: 200 })),
+    );
 
     const client = new SplitwiseClient();
     await expect(client.request('GET', '/get_expenses')).rejects.toMatchObject({ kind: 'too_large' });
   });
 
   it('applies a per-call maxBytes to an asset download', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(
-      async () => new Response(new Uint8Array(2048), { status: 200, headers: { 'content-type': 'application/pdf' } }),
-    ));
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation(
+          async () =>
+            new Response(new Uint8Array(2048), { status: 200, headers: { 'content-type': 'application/pdf' } }),
+        ),
+    );
 
     const client = new SplitwiseClient();
     await expect(
@@ -302,11 +327,16 @@ describe('SplitwiseClient response size caps (fleet-audit #733)', () => {
   });
 
   it('a too-large asset error does not leak the signed query', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(new Uint8Array(2048), { status: 200 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => new Response(new Uint8Array(2048), { status: 200 })),
+    );
 
     const client = new SplitwiseClient();
     const err = await client
-      .fetchAsset('https://splitwise.s3.amazonaws.com/uploads/receipt.pdf?X-Amz-Signature=SECRETSIG', { maxBytes: 1024 })
+      .fetchAsset('https://splitwise.s3.amazonaws.com/uploads/receipt.pdf?X-Amz-Signature=SECRETSIG', {
+        maxBytes: 1024,
+      })
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(Error);
     expect((err as Error).message).not.toContain('SECRETSIG');
@@ -377,9 +407,7 @@ describe('SplitwiseClient write-error bodies (HTTP 200 with errors)', () => {
 
   it('throws on {success: false, errors: {...}} from delete/undelete', async () => {
     stubBody({ success: false, errors: { base: ['Expense not found'] } });
-    await expect(new SplitwiseClient().request('POST', '/delete_expense/1')).rejects.toThrow(
-      'Expense not found',
-    );
+    await expect(new SplitwiseClient().request('POST', '/delete_expense/1')).rejects.toThrow('Expense not found');
   });
 
   it('throws on {success: false} with no error detail', async () => {

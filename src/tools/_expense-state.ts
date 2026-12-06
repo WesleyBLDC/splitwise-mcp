@@ -81,7 +81,11 @@ export function withPostState(data: unknown): unknown {
 export async function verifyRestored(client: SplitwiseClient, id: number, data: unknown): Promise<JsonRecord> {
   const expense = await readExpense(client, id);
   if (!expense) {
-    return { ...(asRecord(data) ?? {}), post_state: null, note: `Could not re-read expense ${id} to confirm the restore` };
+    return {
+      ...(asRecord(data) ?? {}),
+      post_state: null,
+      note: `Could not re-read expense ${id} to confirm the restore`,
+    };
   }
   if (expense.deleted_at) {
     throw new Error(

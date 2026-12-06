@@ -2,7 +2,7 @@
   "name": "splitwise-mcp",
   "version": "3.7.1",
   "mcpName": "io.github.chrischall/splitwise-mcp",
-  "description": "Splitwise MCP server for Claude — developed and maintained by AI (Claude Code)",
+  "description": "Splitwise MCP server for Claude \u2014 developed and maintained by AI (Claude Code)",
   "author": "Claude Code (AI) <https://www.anthropic.com/claude>",
   "repository": {
     "type": "git",
@@ -43,6 +43,8 @@
     "test:watch": "vitest",
     "test:coverage": "npm run typecheck && vitest run --coverage",
     "typecheck": "tsc -p tsconfig.test.json",
+    "lint": "biome check .",
+    "format": "biome check --write .",
     "skills:check": "mcp-utils-skill-sections --check"
   },
   "dependencies": {
@@ -53,6 +55,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@modelcontextprotocol/client": "^2.3.0",
     "@types/node": "^26.0.0",
     "@vitest/coverage-v8": "^5.0.0",

@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { minifiedResult } from '@chrischall/mcp-utils';
@@ -23,7 +23,7 @@ export function registerUploadTools(server: McpServer, _client: SplitwiseClient)
     'sw_get_upload_url',
     {
       description:
-        'Get a short-lived (~10 min) signed URL to upload a receipt file (PNG, JPEG, GIF or PDF, up to 10 MiB) to this server WITHOUT putting its bytes in a tool call: run the returned curl command from a shell or sandbox that has the file and network access to the URL\'s host, then pass receipt: {upload_id, filename} to sw_attach_receipt, sw_create_expense or sw_update_expense. Send the original file — no need to shrink it. The upload is deleted from this server once the receipt is attached (a failed write keeps it for a retry), so each upload_id is used once. Only on the hosted server; locally use receipt.path. If you have no shell that can reach the URL, use receipt.base64 instead.',
+        "Get a short-lived (~10 min) signed URL to upload a receipt file (PNG, JPEG, GIF or PDF, up to 10 MiB) to this server WITHOUT putting its bytes in a tool call: run the returned curl command from a shell or sandbox that has the file and network access to the URL's host, then pass receipt: {upload_id, filename} to sw_attach_receipt, sw_create_expense or sw_update_expense. Send the original file — no need to shrink it. The upload is deleted from this server once the receipt is attached (a failed write keeps it for a retry), so each upload_id is used once. Only on the hosted server; locally use receipt.path. If you have no shell that can reach the URL, use receipt.base64 instead.",
       // Not read-only: it mints a signed PUT capability. Not destructive: the
       // URL expires unused and nothing reaches Splitwise or another person.
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
@@ -32,7 +32,9 @@ export function registerUploadTools(server: McpServer, _client: SplitwiseClient)
         filename: z.string().min(1).max(200).describe('Name of the file, e.g. "receipt.jpg"'),
         content_type: z
           .string()
-          .describe('The file\'s type: image/png, image/jpeg, image/gif or application/pdf. The upload must send exactly this Content-Type.'),
+          .describe(
+            "The file's type: image/png, image/jpeg, image/gif or application/pdf. The upload must send exactly this Content-Type.",
+          ),
       }),
     },
     async ({ filename, content_type }) => {

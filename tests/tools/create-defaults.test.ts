@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import { registerExpenseTools } from '../../src/tools/expenses.js';
 import { client } from '../../src/client.js';
 import { clearCategoryCache } from '../../src/tools/_create.js';
-import { confirmedCall, createTestHarness, parseToolResult, writes } from '../helpers.js';
+import { confirmedCall, createTestHarness, writes } from '../helpers.js';
 
 // "Create defaults" and "duplicate detection", from a real session: a new
 // expense landed in "General", the 50/50-where-the-other-parent-paid case had
@@ -16,14 +16,38 @@ const SAM = { id: 2, first_name: 'Sam', last_name: 'Doe', email: 'a@example.com'
 
 const CATEGORIES = {
   categories: [
-    { id: 1, name: 'Utilities', subcategories: [{ id: 5, name: 'Electricity' }, { id: 8, name: 'Water' }] },
+    {
+      id: 1,
+      name: 'Utilities',
+      subcategories: [
+        { id: 5, name: 'Electricity' },
+        { id: 8, name: 'Water' },
+      ],
+    },
     { id: 2, name: 'Uncategorized', subcategories: [{ id: 18, name: 'General' }] },
-    { id: 19, name: 'Life', subcategories: [{ id: 41, name: 'Clothing' }, { id: 50, name: 'Education' }, { id: 51, name: 'Medical expenses' }] },
+    {
+      id: 19,
+      name: 'Life',
+      subcategories: [
+        { id: 41, name: 'Clothing' },
+        { id: 50, name: 'Education' },
+        { id: 51, name: 'Medical expenses' },
+      ],
+    },
   ],
 };
 
 function exp(id: number, over: Record<string, unknown> = {}) {
-  return { id, group_id: 5, description: 'Groceries', cost: '20.00', date: '2026-10-10T12:00:00Z', deleted_at: null, category: { id: 18, name: 'General' }, ...over };
+  return {
+    id,
+    group_id: 5,
+    description: 'Groceries',
+    cost: '20.00',
+    date: '2026-10-10T12:00:00Z',
+    deleted_at: null,
+    category: { id: 18, name: 'General' },
+    ...over,
+  };
 }
 
 /** Fake Splitwise: categories, group members, and two expense queries (recent history vs the ±1-day window). */
@@ -32,7 +56,8 @@ function fake(opts: { recent?: unknown[]; window?: unknown[] } = {}) {
     if (method !== 'GET') return { expenses: [{ id: 999, deleted_at: null }] } as never;
     if (path === '/get_categories') return CATEGORIES as never;
     if (path.startsWith('/get_group/')) return { group: { id: 5, members: [PAT, SAM] } } as never;
-    if (path.startsWith('/get_expenses') && path.includes('dated_after')) return { expenses: opts.window ?? [] } as never;
+    if (path.startsWith('/get_expenses') && path.includes('dated_after'))
+      return { expenses: opts.window ?? [] } as never;
     if (path.startsWith('/get_expenses')) return { expenses: opts.recent ?? [] } as never;
     return {} as never;
   });
@@ -60,21 +85,45 @@ describe('sw_create_expense defaults', () => {
   describe('category by name', () => {
     it('resolves a subcategory name (any case) to its id', async () => {
       fake();
-      await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 5, description: 'Shoes', cost: '30.00', split_equally: true, category: 'clothing' });
+      await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+        group_id: 5,
+        description: 'Shoes',
+        cost: '30.00',
+        split_equally: true,
+        category: 'clothing',
+      });
       expect(posted()).toMatchObject({ category_id: 41 });
       expect(posted()).not.toHaveProperty('category');
     });
 
     it('fetches the category list once and caches it', async () => {
       fake();
-      await harness.callTool('sw_create_expense', { group_id: 5, description: 'a', cost: '1.00', split_equally: true, category: 'Water' });
-      await harness.callTool('sw_create_expense', { group_id: 5, description: 'b', cost: '1.00', split_equally: true, category: 'Water' });
+      await harness.callTool('sw_create_expense', {
+        group_id: 5,
+        description: 'a',
+        cost: '1.00',
+        split_equally: true,
+        category: 'Water',
+      });
+      await harness.callTool('sw_create_expense', {
+        group_id: 5,
+        description: 'b',
+        cost: '1.00',
+        split_equally: true,
+        category: 'Water',
+      });
       expect(mockRequest.mock.calls.filter((c) => c[1] === '/get_categories')).toHaveLength(1);
     });
 
     it('refuses an unknown name and suggests close ones', async () => {
       fake();
-      const result = await harness.callTool('sw_create_expense', { group_id: 5, description: 'x', cost: '1.00', split_equally: true, category: 'Medical' });
+      const result = await harness.callTool('sw_create_expense', {
+        group_id: 5,
+        description: 'x',
+        cost: '1.00',
+        split_equally: true,
+        category: 'Medical',
+      });
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result.content)).toContain('Medical expenses');
       expect(writes(mockRequest)).toBe(0);
@@ -82,13 +131,26 @@ describe('sw_create_expense defaults', () => {
 
     it('refuses a parent category and lists its subcategories', async () => {
       fake();
-      const result = await harness.callTool('sw_create_expense', { group_id: 5, description: 'x', cost: '1.00', split_equally: true, category: 'Utilities' });
+      const result = await harness.callTool('sw_create_expense', {
+        group_id: 5,
+        description: 'x',
+        cost: '1.00',
+        split_equally: true,
+        category: 'Utilities',
+      });
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result.content)).toMatch(/Electricity.*Water/);
     });
 
     it('refuses category together with category_id', async () => {
-      const result = await harness.callTool('sw_create_expense', { group_id: 5, description: 'x', cost: '1.00', split_equally: true, category: 'Water', category_id: 8 });
+      const result = await harness.callTool('sw_create_expense', {
+        group_id: 5,
+        description: 'x',
+        cost: '1.00',
+        split_equally: true,
+        category: 'Water',
+        category_id: 8,
+      });
       expect(result.isError).toBe(true);
     });
   });
@@ -103,20 +165,36 @@ describe('sw_create_expense defaults', () => {
           exp(4, { description: 'Pizza', category: { id: 41, name: 'Clothing' } }),
         ],
       });
-      const { phase1 } = await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 5, description: 'Example tuition November', cost: '400.00', split_equally: true });
+      const { phase1 } = await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+        group_id: 5,
+        description: 'Example tuition November',
+        cost: '400.00',
+        split_equally: true,
+      });
       expect(posted()).toMatchObject({ category_id: 50 });
       expect(phase1.preview.inferred_category).toEqual({ id: 50, name: 'Education', similar_expenses: 2 });
     });
 
     it('leaves the category alone when nothing similar exists', async () => {
       fake({ recent: [exp(4, { description: 'Pizza', category: { id: 41, name: 'Clothing' } })] });
-      await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 5, description: 'Example tuition', cost: '1.00', split_equally: true });
+      await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+        group_id: 5,
+        description: 'Example tuition',
+        cost: '1.00',
+        split_equally: true,
+      });
       expect(posted()).not.toHaveProperty('category_id');
     });
 
     it('never overrides an explicit category_id', async () => {
       fake({ recent: [exp(1, { description: 'Example tuition', category: { id: 50, name: 'Education' } })] });
-      await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 5, description: 'Example tuition', cost: '1.00', split_equally: true, category_id: 18 });
+      await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+        group_id: 5,
+        description: 'Example tuition',
+        cost: '1.00',
+        split_equally: true,
+        category_id: 18,
+      });
       expect(posted()).toMatchObject({ category_id: 18 });
     });
   });
@@ -124,10 +202,20 @@ describe('sw_create_expense defaults', () => {
   describe('split: "equal" with paid_by', () => {
     it('builds the 50/50 shares with the named member as payer, odd cent to the first participant', async () => {
       fake();
-      const { phase1 } = await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 5, description: 'Camp', cost: '25.01', split: 'equal', paid_by: 'Sam' });
+      const { phase1 } = await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+        group_id: 5,
+        description: 'Camp',
+        cost: '25.01',
+        split: 'equal',
+        paid_by: 'Sam',
+      });
       expect(posted()).toMatchObject({
-        users__0__user_id: 1, users__0__paid_share: '0.00', users__0__owed_share: '12.51',
-        users__1__user_id: 2, users__1__paid_share: '25.01', users__1__owed_share: '12.50',
+        users__0__user_id: 1,
+        users__0__paid_share: '0.00',
+        users__0__owed_share: '12.51',
+        users__1__user_id: 2,
+        users__1__paid_share: '25.01',
+        users__1__owed_share: '12.50',
       });
       expect(posted()).not.toHaveProperty('split');
       expect(posted()).not.toHaveProperty('paid_by');
@@ -137,10 +225,21 @@ describe('sw_create_expense defaults', () => {
 
     it('honours split_among', async () => {
       fake();
-      await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 5, description: 'x', cost: '9.00', split: 'equal', paid_by: 1, split_among: [2] });
+      await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+        group_id: 5,
+        description: 'x',
+        cost: '9.00',
+        split: 'equal',
+        paid_by: 1,
+        split_among: [2],
+      });
       expect(posted()).toMatchObject({
-        users__0__user_id: 2, users__0__paid_share: '0.00', users__0__owed_share: '9.00',
-        users__1__user_id: 1, users__1__paid_share: '9.00', users__1__owed_share: '0.00',
+        users__0__user_id: 2,
+        users__0__paid_share: '0.00',
+        users__0__owed_share: '9.00',
+        users__1__user_id: 1,
+        users__1__paid_share: '9.00',
+        users__1__owed_share: '0.00',
       });
     });
 
@@ -151,7 +250,12 @@ describe('sw_create_expense defaults', () => {
       [{ paid_by: 1 }, /split/],
     ])('refuses an inconsistent request %o before anything is sent', async (extra, message) => {
       fake();
-      const result = await harness.callTool('sw_create_expense', { group_id: 5, description: 'x', cost: '1.00', ...extra });
+      const result = await harness.callTool('sw_create_expense', {
+        group_id: 5,
+        description: 'x',
+        cost: '1.00',
+        ...extra,
+      });
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result.content)).toMatch(message);
       expect(writes(mockRequest)).toBe(0);
@@ -168,25 +272,51 @@ describe('sw_create_expense defaults', () => {
           exp(13, { description: 'Gas', cost: '20.00' }),
         ],
       });
-      const { phase1 } = await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 5, description: 'Groceries', cost: '20.00', date: '2026-10-10T12:00:00Z', split_equally: true });
+      const { phase1 } = await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+        group_id: 5,
+        description: 'Groceries',
+        cost: '20.00',
+        date: '2026-10-10T12:00:00Z',
+        split_equally: true,
+      });
       expect(phase1.preview.possible_duplicates).toEqual([
-        { id: 10, date: '2026-10-11T09:00:00Z', description: 'groceries at Example Market', cost: '20.00', deleted: false },
+        {
+          id: 10,
+          date: '2026-10-11T09:00:00Z',
+          description: 'groceries at Example Market',
+          cost: '20.00',
+          deleted: false,
+        },
         { id: 11, date: '2026-10-10T12:00:00Z', description: 'Groceries', cost: '20.00', deleted: true },
       ]);
       expect(String(phase1.preview.action)).toMatch(/possible duplicate/i);
-      expect(mockRequest).toHaveBeenCalledWith('GET', '/get_expenses?group_id=5&dated_after=2026-10-09T12%3A00%3A00.000Z&dated_before=2026-10-11T12%3A00%3A00.000Z&limit=200');
+      expect(mockRequest).toHaveBeenCalledWith(
+        'GET',
+        '/get_expenses?group_id=5&dated_after=2026-10-09T12%3A00%3A00.000Z&dated_before=2026-10-11T12%3A00%3A00.000Z&limit=200',
+      );
     });
 
     it('is a warning, not a refusal: the confirmed call still creates', async () => {
       fake({ window: [exp(10)] });
-      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 5, description: 'Groceries', cost: '20.00', date: '2026-10-10T12:00:00Z', split_equally: true });
+      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+        group_id: 5,
+        description: 'Groceries',
+        cost: '20.00',
+        date: '2026-10-10T12:00:00Z',
+        split_equally: true,
+      });
       expect(result.isError).toBeFalsy();
       expect(posted()).toMatchObject({ description: 'Groceries' });
     });
 
     it('adds nothing to the preview when there is no match', async () => {
       fake({ window: [exp(13, { description: 'Gas' })] });
-      const { phase1 } = await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 5, description: 'Groceries', cost: '20.00', split_equally: true });
+      const { phase1 } = await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+        group_id: 5,
+        description: 'Groceries',
+        cost: '20.00',
+        split_equally: true,
+      });
       expect(phase1.preview).not.toHaveProperty('possible_duplicates');
     });
 
@@ -195,7 +325,12 @@ describe('sw_create_expense defaults', () => {
         if (method === 'GET') throw new Error('boom');
         return { expenses: [{ id: 1 }] } as never;
       });
-      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_expense', { group_id: 5, description: 'Groceries', cost: '20.00', split_equally: true });
+      const { result } = await confirmedCall(harness, mockRequest, 'sw_create_expense', {
+        group_id: 5,
+        description: 'Groceries',
+        cost: '20.00',
+        split_equally: true,
+      });
       expect(result.isError).toBeFalsy();
     });
   });

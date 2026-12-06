@@ -105,6 +105,8 @@ export function assertReceiptSource(url: string): void {
     host === 'splitwise.s3.amazonaws.com' ||
     (host === 's3.amazonaws.com' && parsed.pathname.startsWith('/splitwise/'));
   if (!allowed) {
-    throw new Error(`Refusing to download a receipt from ${host}: receipts are only fetched from Splitwise or its storage.`);
+    throw new Error(
+      `Refusing to download a receipt from ${host}: receipts are only fetched from Splitwise or its storage.`,
+    );
   }
 }

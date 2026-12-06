@@ -28,7 +28,9 @@ beforeAll(async () => {
   });
 });
 beforeEach(() => mockRequest.mockClear());
-afterAll(async () => { if (harness) await harness.close(); });
+afterAll(async () => {
+  if (harness) await harness.close();
+});
 
 const cases: [string, Record<string, unknown>, unknown][] = [
   ['sw_get_comments', { expense_id: 1 }, { comments: [{ id: 1, content: INJECTION }] }],
@@ -60,7 +62,11 @@ describe('third-party text is fenced as untrusted', () => {
 // Writes answer with the record they wrote, which carries other members' text
 // (the expense's users, the group's members). Fenced the same way.
 const writeCases: [string, Record<string, unknown>, unknown][] = [
-  ['sw_create_expense', { group_id: 0, description: 'Lunch', cost: '10.00', split_equally: true, category_id: 1 }, { expenses: [{ id: 9, description: INJECTION }] }],
+  [
+    'sw_create_expense',
+    { group_id: 0, description: 'Lunch', cost: '10.00', split_equally: true, category_id: 1 },
+    { expenses: [{ id: 9, description: INJECTION }] },
+  ],
   ['sw_add_user_to_group', { group_id: 3, user_id: 2 }, { success: true, user: { id: 2, first_name: INJECTION } }],
 ];
 
@@ -78,11 +84,22 @@ describe('write results carrying records are fenced', () => {
 
 describe('the create preview fences possible duplicates', () => {
   it('wraps the preview in the envelope only when duplicates are listed', async () => {
-    const dup = { id: 5, date: '2026-12-01T00:00:00Z', description: `Lunch ${INJECTION}`, cost: '10.0', deleted_at: null };
+    const dup = {
+      id: 5,
+      date: '2026-12-01T00:00:00Z',
+      description: `Lunch ${INJECTION}`,
+      cost: '10.0',
+      deleted_at: null,
+    };
     mockRequest.mockImplementation((async (method: string) =>
       method === 'GET' ? { expenses: [dup], categories: [] } : { expenses: [{ id: 9 }] }) as never);
     const phase1 = await harness.callTool('sw_create_expense', {
-      group_id: 7, description: 'Lunch', cost: '10.00', split_equally: true, category_id: 1, date: '2026-12-01T00:00:00Z',
+      group_id: 7,
+      description: 'Lunch',
+      cost: '10.00',
+      split_equally: true,
+      category_id: 1,
+      date: '2026-12-01T00:00:00Z',
     });
     const body = JSON.parse((phase1.content[0] as { text: string }).text);
     expect(body.preview.untrusted_content).toBe(true);

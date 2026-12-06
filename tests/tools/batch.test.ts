@@ -15,7 +15,13 @@ const mockAsset = vi.spyOn(client, 'fetchAsset');
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 5, 5, 5]);
 const b64 = Buffer.from(PNG).toString('base64');
 
-type Phase1 = { status: string; confirmToken: string; confirmTool?: string; instruction: string; preview: Record<string, unknown> };
+type Phase1 = {
+  status: string;
+  confirmToken: string;
+  confirmTool?: string;
+  instruction: string;
+  preview: Record<string, unknown>;
+};
 type BatchResult = { status: string; results: Array<Record<string, unknown>>; not_run?: number[]; note?: string };
 
 let harness: Awaited<ReturnType<typeof createTestHarness>>;
@@ -70,9 +76,16 @@ describe('sw_confirm and sw_batch', () => {
 
   it('sw_batch: expense + comment + receipt under one approval, with the new expense id fed forward', async () => {
     const ops = [
-      { tool: 'sw_create_expense', args: { group_id: 0, description: 'Example camp', cost: '250.00', split_equally: true } },
+      {
+        tool: 'sw_create_expense',
+        args: { group_id: 0, description: 'Example camp', cost: '250.00', split_equally: true },
+      },
       { tool: 'sw_create_comment', args: { content: 'paid by card' }, refs: { expense_id: '0.expense_id' } },
-      { tool: 'sw_attach_receipt', args: { receipt: { base64: b64, filename: 'camp.png' } }, refs: { expense_id: '0.expense_id' } },
+      {
+        tool: 'sw_attach_receipt',
+        args: { receipt: { base64: b64, filename: 'camp.png' } },
+        refs: { expense_id: '0.expense_id' },
+      },
     ];
     const phase1 = parseToolResult<Phase1>(await harness.callTool('sw_batch', { ops }));
     expect(phase1.status).toBe('confirmation-required');
@@ -93,7 +106,11 @@ describe('sw_confirm and sw_batch', () => {
     const ops = [
       { tool: 'sw_create_expense', args: { group_id: 0, description: 'x', cost: '1.00', split_equally: true } },
       { tool: 'sw_create_comment', args: { content: 'y' }, refs: { expense_id: '0.expense_id' } },
-      { tool: 'sw_attach_receipt', args: { receipt: { base64: b64, filename: 'r.png' } }, refs: { expense_id: '0.expense_id' } },
+      {
+        tool: 'sw_attach_receipt',
+        args: { receipt: { base64: b64, filename: 'r.png' } },
+        refs: { expense_id: '0.expense_id' },
+      },
     ];
     const { confirmToken } = parseToolResult<Phase1>(await harness.callTool('sw_batch', { ops }));
     const result = await harness.callTool('sw_batch', { ops, confirmToken });
@@ -106,9 +123,14 @@ describe('sw_confirm and sw_batch', () => {
 
   describe('with a receipt uploaded through sw_get_upload_url', () => {
     const ID = 'up/1b4e28ba-2fa1-11d2-883f-0016d3cca427/r.png';
-    const receiptOp = { tool: 'sw_attach_receipt', args: { receipt: { upload_id: ID, filename: 'r.png' } }, refs: { expense_id: '0.expense_id' } };
+    const receiptOp = {
+      tool: 'sw_attach_receipt',
+      args: { receipt: { upload_id: ID, filename: 'r.png' } },
+      refs: { expense_id: '0.expense_id' },
+    };
     let blobFetch: ReturnType<typeof vi.fn>;
-    const deletes = () => blobFetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'DELETE');
+    const deletes = () =>
+      blobFetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'DELETE');
 
     beforeEach(() => {
       vi.stubEnv('MCP_BLOB_BASE_URL', 'https://mcp.test/b/reg_abc123');
@@ -125,7 +147,10 @@ describe('sw_confirm and sw_batch', () => {
 
     it('the batch preview deletes nothing; the approved batch deletes the upload once the receipt is stored', async () => {
       const ops = [
-        { tool: 'sw_create_expense', args: { group_id: 0, description: 'Placeholder item', cost: '10.00', split_equally: true } },
+        {
+          tool: 'sw_create_expense',
+          args: { group_id: 0, description: 'Placeholder item', cost: '10.00', split_equally: true },
+        },
         receiptOp,
       ];
       const phase1 = parseToolResult<Phase1>(await harness.callTool('sw_batch', { ops }));

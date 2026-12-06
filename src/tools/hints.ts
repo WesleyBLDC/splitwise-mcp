@@ -17,4 +17,10 @@ import { mintMeta } from '@chrischall/mcp-utils/mint';
 export const moneyMeta = mintMeta('money');
 
 /** The words a person says about a write that puts a charge on someone. */
-export const EXPENSE_WRITE_ALIASES = ['split a bill', 'add an expense', 'log an expense', 'split the cost', 'i paid for'];
+export const EXPENSE_WRITE_ALIASES = [
+  'split a bill',
+  'add an expense',
+  'log an expense',
+  'split the cost',
+  'i paid for',
+];
